@@ -1,0 +1,217 @@
+"period","from","to","people"
+"1990-1995","Africa","Africa",10870038
+"1990-1995","Africa","Asia",728648
+"1990-1995","Africa","Europe",1904117
+"1990-1995","Africa","Latin America and the Caribbean",29544
+"1990-1995","Africa","Northern America",291895
+"1990-1995","Africa","Oceania",122515
+"1990-1995","Asia","Africa",566900
+"1990-1995","Asia","Asia",17130621
+"1990-1995","Asia","Europe",6196603
+"1990-1995","Asia","Latin America and the Caribbean",106128
+"1990-1995","Asia","Northern America",3691347
+"1990-1995","Asia","Oceania",445198
+"1990-1995","Europe","Africa",725562
+"1990-1995","Europe","Asia",2828398
+"1990-1995","Europe","Europe",10282804
+"1990-1995","Europe","Latin America and the Caribbean",327307
+"1990-1995","Europe","Northern America",1989091
+"1990-1995","Europe","Oceania",565017
+"1990-1995","Latin America and the Caribbean","Africa",8800
+"1990-1995","Latin America and the Caribbean","Asia",250573
+"1990-1995","Latin America and the Caribbean","Europe",873455
+"1990-1995","Latin America and the Caribbean","Latin America and the Caribbean",1330730
+"1990-1995","Latin America and the Caribbean","Northern America",4757818
+"1990-1995","Latin America and the Caribbean","Oceania",24776
+"1990-1995","Northern America","Africa",90885
+"1990-1995","Northern America","Asia",1386872
+"1990-1995","Northern America","Europe",1177808
+"1990-1995","Northern America","Latin America and the Caribbean",1346865
+"1990-1995","Northern America","Northern America",476185
+"1990-1995","Northern America","Oceania",48668
+"1990-1995","Oceania","Africa",23729
+"1990-1995","Oceania","Asia",278547
+"1990-1995","Oceania","Europe",385612
+"1990-1995","Oceania","Latin America and the Caribbean",19224
+"1990-1995","Oceania","Northern America",63249
+"1990-1995","Oceania","Oceania",360781
+"1995-2000","Africa","Africa",8280859
+"1995-2000","Africa","Asia",1010710
+"1995-2000","Africa","Europe",2133522
+"1995-2000","Africa","Latin America and the Caribbean",34461
+"1995-2000","Africa","Northern America",640479
+"1995-2000","Africa","Oceania",312352
+"1995-2000","Asia","Africa",391970
+"1995-2000","Asia","Asia",14902373
+"1995-2000","Asia","Europe",6036372
+"1995-2000","Asia","Latin America and the Caribbean",102864
+"1995-2000","Asia","Northern America",3253135
+"1995-2000","Asia","Oceania",365290
+"1995-2000","Europe","Africa",794326
+"1995-2000","Europe","Asia",2982901
+"1995-2000","Europe","Europe",9926040
+"1995-2000","Europe","Latin America and the Caribbean",406081
+"1995-2000","Europe","Northern America",1903678
+"1995-2000","Europe","Oceania",650535
+"1995-2000","Latin America and the Caribbean","Africa",7912
+"1995-2000","Latin America and the Caribbean","Asia",196206
+"1995-2000","Latin America and the Caribbean","Europe",812201
+"1995-2000","Latin America and the Caribbean","Latin America and the Caribbean",1413968
+"1995-2000","Latin America and the Caribbean","Northern America",5586228
+"1995-2000","Latin America and the Caribbean","Oceania",35753
+"1995-2000","Northern America","Africa",101683
+"1995-2000","Northern America","Asia",1823633
+"1995-2000","Northern America","Europe",1128464
+"1995-2000","Northern America","Latin America and the Caribbean",1728590
+"1995-2000","Northern America","Northern America",394262
+"1995-2000","Northern America","Oceania",57970
+"1995-2000","Oceania","Africa",17008
+"1995-2000","Oceania","Asia",413957
+"1995-2000","Oceania","Europe",343790
+"1995-2000","Oceania","Latin America and the Caribbean",17511
+"1995-2000","Oceania","Northern America",54425
+"1995-2000","Oceania","Oceania",445471
+"2000-2005","Africa","Africa",7549110
+"2000-2005","Africa","Asia",963628
+"2000-2005","Africa","Europe",2932927
+"2000-2005","Africa","Latin America and the Caribbean",27588
+"2000-2005","Africa","Northern America",589016
+"2000-2005","Africa","Oceania",301021
+"2000-2005","Asia","Africa",598625
+"2000-2005","Asia","Asia",20191244
+"2000-2005","Asia","Europe",6649836
+"2000-2005","Asia","Latin America and the Caribbean",189049
+"2000-2005","Asia","Northern America",5932720
+"2000-2005","Asia","Oceania",947371
+"2000-2005","Europe","Africa",689112
+"2000-2005","Europe","Asia",2425197
+"2000-2005","Europe","Europe",9996058
+"2000-2005","Europe","Latin America and the Caribbean",352385
+"2000-2005","Europe","Northern America",958834
+"2000-2005","Europe","Oceania",364659
+"2000-2005","Latin America and the Caribbean","Africa",13516
+"2000-2005","Latin America and the Caribbean","Asia",169528
+"2000-2005","Latin America and the Caribbean","Europe",1921308
+"2000-2005","Latin America and the Caribbean","Latin America and the Caribbean",1660880
+"2000-2005","Latin America and the Caribbean","Northern America",6031377
+"2000-2005","Latin America and the Caribbean","Oceania",27871
+"2000-2005","Northern America","Africa",100941
+"2000-2005","Northern America","Asia",1509189
+"2000-2005","Northern America","Europe",2093562
+"2000-2005","Northern America","Latin America and the Caribbean",2211514
+"2000-2005","Northern America","Northern America",380509
+"2000-2005","Northern America","Oceania",48301
+"2000-2005","Oceania","Africa",22756
+"2000-2005","Oceania","Asia",229973
+"2000-2005","Oceania","Europe",569144
+"2000-2005","Oceania","Latin America and the Caribbean",24278
+"2000-2005","Oceania","Northern America",60821
+"2000-2005","Oceania","Oceania",477774
+"2005-2010","Africa","Africa",7656761
+"2005-2010","Africa","Asia",2003705
+"2005-2010","Africa","Europe",3312129
+"2005-2010","Africa","Latin America and the Caribbean",24565
+"2005-2010","Africa","Northern America",938979
+"2005-2010","Africa","Oceania",333077
+"2005-2010","Asia","Africa",650443
+"2005-2010","Asia","Asia",25065370
+"2005-2010","Asia","Europe",6159316
+"2005-2010","Asia","Latin America and the Caribbean",171442
+"2005-2010","Asia","Northern America",6430360
+"2005-2010","Asia","Oceania",1267949
+"2005-2010","Europe","Africa",854106
+"2005-2010","Europe","Asia",2747930
+"2005-2010","Europe","Europe",11110725
+"2005-2010","Europe","Latin America and the Caribbean",490038
+"2005-2010","Europe","Northern America",1389008
+"2005-2010","Europe","Oceania",506817
+"2005-2010","Latin America and the Caribbean","Africa",17513
+"2005-2010","Latin America and the Caribbean","Asia",239154
+"2005-2010","Latin America and the Caribbean","Europe",2080761
+"2005-2010","Latin America and the Caribbean","Latin America and the Caribbean",2063172
+"2005-2010","Latin America and the Caribbean","Northern America",5590441
+"2005-2010","Latin America and the Caribbean","Oceania",59685
+"2005-2010","Northern America","Africa",101847
+"2005-2010","Northern America","Asia",2224576
+"2005-2010","Northern America","Europe",1335464
+"2005-2010","Northern America","Latin America and the Caribbean",2604340
+"2005-2010","Northern America","Northern America",489580
+"2005-2010","Northern America","Oceania",52704
+"2005-2010","Oceania","Africa",33741
+"2005-2010","Oceania","Asia",390124
+"2005-2010","Oceania","Europe",458270
+"2005-2010","Oceania","Latin America and the Caribbean",25680
+"2005-2010","Oceania","Northern America",79368
+"2005-2010","Oceania","Oceania",547480
+"2010-2015","Africa","Africa",9931301
+"2010-2015","Africa","Asia",1996737
+"2010-2015","Africa","Europe",3033359
+"2010-2015","Africa","Latin America and the Caribbean",25455
+"2010-2015","Africa","Northern America",1076743
+"2010-2015","Africa","Oceania",231617
+"2010-2015","Asia","Africa",922139
+"2010-2015","Asia","Asia",31605858
+"2010-2015","Asia","Europe",6105521
+"2010-2015","Asia","Latin America and the Caribbean",119434
+"2010-2015","Asia","Northern America",6910675
+"2010-2015","Asia","Oceania",1338943
+"2010-2015","Europe","Africa",995964
+"2010-2015","Europe","Asia",2669882
+"2010-2015","Europe","Europe",12431155
+"2010-2015","Europe","Latin America and the Caribbean",629872
+"2010-2015","Europe","Northern America",1551800
+"2010-2015","Europe","Oceania",533226
+"2010-2015","Latin America and the Caribbean","Africa",23747
+"2010-2015","Latin America and the Caribbean","Asia",225080
+"2010-2015","Latin America and the Caribbean","Europe",1350224
+"2010-2015","Latin America and the Caribbean","Latin America and the Caribbean",2140432
+"2010-2015","Latin America and the Caribbean","Northern America",5843186
+"2010-2015","Latin America and the Caribbean","Oceania",88705
+"2010-2015","Northern America","Africa",140959
+"2010-2015","Northern America","Asia",1917651
+"2010-2015","Northern America","Europe",1324294
+"2010-2015","Northern America","Latin America and the Caribbean",2648833
+"2010-2015","Northern America","Northern America",524419
+"2010-2015","Northern America","Oceania",55701
+"2010-2015","Oceania","Africa",51804
+"2010-2015","Oceania","Asia",414368
+"2010-2015","Oceania","Europe",457315
+"2010-2015","Oceania","Latin America and the Caribbean",19954
+"2010-2015","Oceania","Northern America",76466
+"2010-2015","Oceania","Oceania",519945
+"2015-2020","Africa","Africa",8944685
+"2015-2020","Africa","Asia",1187360
+"2015-2020","Africa","Europe",2402324
+"2015-2020","Africa","Latin America and the Caribbean",26627
+"2015-2020","Africa","Northern America",784794
+"2015-2020","Africa","Oceania",166402
+"2015-2020","Asia","Africa",1830009
+"2015-2020","Asia","Asia",28166384
+"2015-2020","Asia","Europe",9068238
+"2015-2020","Asia","Latin America and the Caribbean",204747
+"2015-2020","Asia","Northern America",9266623
+"2015-2020","Asia","Oceania",2097809
+"2015-2020","Europe","Africa",1238600
+"2015-2020","Europe","Asia",2800092
+"2015-2020","Europe","Europe",12827019
+"2015-2020","Europe","Latin America and the Caribbean",705006
+"2015-2020","Europe","Northern America",1276961
+"2015-2020","Europe","Oceania",377865
+"2015-2020","Latin America and the Caribbean","Africa",25312
+"2015-2020","Latin America and the Caribbean","Asia",230959
+"2015-2020","Latin America and the Caribbean","Europe",1757386
+"2015-2020","Latin America and the Caribbean","Latin America and the Caribbean",6248719
+"2015-2020","Latin America and the Caribbean","Northern America",5468616
+"2015-2020","Latin America and the Caribbean","Oceania",69462
+"2015-2020","Northern America","Africa",217445
+"2015-2020","Northern America","Asia",2175230
+"2015-2020","Northern America","Europe",1518493
+"2015-2020","Northern America","Latin America and the Caribbean",2864486
+"2015-2020","Northern America","Northern America",383835
+"2015-2020","Northern America","Oceania",47615
+"2015-2020","Oceania","Africa",76194
+"2015-2020","Oceania","Asia",532540
+"2015-2020","Oceania","Europe",633224
+"2015-2020","Oceania","Latin America and the Caribbean",38376
+"2015-2020","Oceania","Northern America",91364
+"2015-2020","Oceania","Oceania",425779

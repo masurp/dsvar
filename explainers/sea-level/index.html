@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Netherlands and the water line</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+  /* ==========================================================================
+     Week 6 lecture explainer — THE NETHERLANDS AND THE WATER LINE.
+
+     The height of the ground in the Netherlands as a 3D surface on a dark
+     floor, and one slider: the water line, in metres above NAP (the Dutch
+     reference level, roughly mean sea level). Every cell of land lower than
+     the line is drawn as water. The counter says what share of the land that
+     is.
+
+     It opens the lecture on maps. Nothing has to be explained first: the room
+     sees its own country, drags the line to 0 and watches a quarter of it go
+     blue, the lecture hall included.
+
+     WHAT IT IS NOT. It is not a flood model. Dikes, dunes and pumps are left
+     out, and water does not have to reach a cell from the sea to colour it.
+     It shows which land is lower than the line, and the page says so.
+
+     COLOUR. Three hues on a dark ground. Amber: dry land below 0 m, brighter
+     the lower it lies. Green: dry land above 0 m, paler with height. Blue:
+     land under the water line, darker with depth.
+
+     HEIGHT. Stretched by a square root, so one metre near sea level is as
+     visible as fifty metres in Limburg. On a true scale the country is flat
+     to the eye: 320 m of height on 300 km of width.
+
+     DATA. data.js, written by R/build-week06-relief.R from the Actueel
+     Hoogtebestand Nederland, version 4, ground level, on a grid of about
+     450 m (CC0, via PDOK). Cells with no ground (sea, lakes, rivers, abroad)
+     are not drawn.
+
+     Top right, two switches: the names of seven cities on or off, and how
+     much the heights are stretched, from flat (the true look of the country
+     at this scale) to twice the opening value.
+
+     Drag: turn. Wheel or pinch: zoom. Slider, or left and right arrow: the
+     water line (with Shift: one metre a step). Space or the button: raise
+     the water from the lowest ground to +5 m. R: back to the start.
+     ?level=0 opens with the line at 0 m. ?still stops the slow turning, for
+     the fallback picture. Drawn with WebGL 2 and no library. 2026-11-30.
+     ========================================================================== */
+  :root{
+    --ground:#05080d; --ground-2:#0d1622; --ink:#eef3f1; --ink-2:#b9c6c2; --muted:#7f8f8c;
+    --water:#38b6ff; --low:#ffb347; --high:#47e0a4;
+    --font:"Space Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:var(--font); color:var(--ink); overflow:hidden;
+    background:radial-gradient(120% 90% at 50% 38%, var(--ground-2) 0%, var(--ground) 62%, #020305 100%);
+  }
+  canvas{position:absolute; inset:0; width:100%; height:100%; display:block; cursor:grab; touch-action:none}
+  canvas.drag{cursor:grabbing}
+
+  .read{position:absolute; left:28px; top:22px; pointer-events:none}
+  .read .k{font-size:15px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:500}
+  .read .lvl{font-size:30px; font-weight:700; line-height:1.15; margin-top:2px; font-variant-numeric:tabular-nums}
+  .read .lvl small{font-size:17px; font-weight:500; color:var(--ink-2)}
+  .read .pct{font-size:76px; font-weight:700; line-height:1; margin-top:14px; color:var(--water);
+             font-variant-numeric:tabular-nums; text-shadow:0 0 28px rgba(56,182,255,.45)}
+  .read .of{font-size:19px; color:var(--ink-2); margin-top:4px}
+
+  .key{position:absolute; right:28px; top:104px; font-size:16px; color:var(--ink-2); pointer-events:none}
+  .key div{display:flex; align-items:center; gap:9px; margin-bottom:7px; justify-content:flex-end}
+  .key i{width:26px; height:12px; border-radius:3px; display:inline-block}
+
+  .tag{position:absolute; left:0; top:0; pointer-events:none; white-space:nowrap; font-size:16px; font-weight:500;
+       transform:translate(-50%,-100%); padding-bottom:26px; text-shadow:0 1px 6px #000, 0 0 2px #000}
+  .tag::after{content:""; position:absolute; left:50%; bottom:0; width:1.5px; height:22px; background:currentColor; opacity:.7}
+  .tag b{font-weight:700}
+  .tag.wet{color:var(--water)}
+  /* a city is a dot with its name to the right, so it stays clear of the marks' stems */
+  .tag.city{font-size:14px; font-weight:400; color:var(--ink-2); padding:0 0 0 9px}
+  .tag.city::after{left:0; bottom:auto; top:50%; width:5px; height:5px; margin-top:-2.5px; border-radius:50%; opacity:.9}
+  .tag.city.wet{color:var(--water)}
+  .tag.mark{padding-bottom:44px}
+  .tag.mark::after{height:40px}
+  .hide-cities .tag.city{display:none}
+
+  .opts{position:absolute; right:28px; top:208px; font-size:16px; color:var(--ink-2); text-align:right}
+  .opts label{display:flex; align-items:center; justify-content:flex-end; gap:10px; margin-bottom:10px; cursor:pointer}
+  .opts input[type=checkbox]{width:18px; height:18px; accent-color:var(--water); cursor:pointer; margin:0}
+  .opts input[type=range]{position:static; width:120px; height:18px}
+  .opts input[type=range]::-webkit-slider-runnable-track{background:rgba(255,255,255,.22)}
+  .opts input[type=range]::-webkit-slider-thumb{width:16px; height:16px; margin-top:-5px; box-shadow:none}
+  .opts input[type=range]::-moz-range-thumb{width:16px; height:16px; box-shadow:none}
+
+  .bar{position:absolute; left:64px; right:96px; bottom:16px}
+  .row{display:flex; align-items:center; gap:18px}
+  button{
+    font:inherit; font-size:17px; font-weight:500; color:var(--ink); background:rgba(255,255,255,.07);
+    border:1px solid rgba(255,255,255,.22); border-radius:999px; padding:8px 18px; cursor:pointer; white-space:nowrap;
+  }
+  button:hover{background:rgba(255,255,255,.14)}
+  .track{position:relative; flex:1; height:54px}
+  input[type=range]{
+    -webkit-appearance:none; appearance:none; position:absolute; left:0; right:0; top:6px; width:100%; margin:0;
+    height:22px; background:transparent; cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track{height:6px; border-radius:3px;
+    background:linear-gradient(90deg, var(--water) var(--fill,0%), rgba(255,255,255,.2) var(--fill,0%))}
+  input[type=range]::-moz-range-track{height:6px; border-radius:3px; background:rgba(255,255,255,.2)}
+  input[type=range]::-moz-range-progress{height:6px; border-radius:3px; background:var(--water)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:22px; height:22px; border-radius:50%;
+    background:#fff; margin-top:-8px; box-shadow:0 0 0 4px rgba(56,182,255,.35), 0 0 18px rgba(56,182,255,.8)}
+  input[type=range]::-moz-range-thumb{width:22px; height:22px; border:0; border-radius:50%; background:#fff;
+    box-shadow:0 0 0 4px rgba(56,182,255,.35), 0 0 18px rgba(56,182,255,.8)}
+  .ticks{position:absolute; left:11px; right:11px; top:32px; height:22px; font-size:15px; color:var(--muted)}
+  .ticks span{position:absolute; transform:translateX(-50%); white-space:nowrap}
+  .ticks span::before{content:""; position:absolute; left:50%; top:-7px; width:1px; height:6px; background:var(--muted)}
+  .ticks span.zero{color:var(--ink); font-weight:500}
+  .note{font-size:14px; color:var(--muted); margin-top:4px; line-height:1.35}
+  .fail{position:absolute; inset:0; display:none; align-items:center; justify-content:center; font-size:20px; color:var(--ink-2)}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The Netherlands as a 3D surface of ground height. Land lower than the water line is drawn blue."></canvas>
+
+<div class="read">
+  <div class="k">Water line</div>
+  <div class="lvl"><span id="lvl">0.0</span> m <small>above NAP</small></div>
+  <div class="pct"><span id="pct">0</span>%</div>
+  <div class="of">of the land is lower</div>
+</div>
+
+<div class="key">
+  <div>land above 0 m <i style="background:linear-gradient(90deg,#0f5a4a,#47e0a4,#e4fff0)"></i></div>
+  <div>land below 0 m <i style="background:linear-gradient(90deg,#8a5514,#ffb347)"></i></div>
+  <div>lower than the water line <i style="background:linear-gradient(90deg,#38b6ff,#0c3f96)"></i></div>
+</div>
+
+<div class="opts">
+  <label>City names <input id="cities" type="checkbox" checked></label>
+  <label>Height <input id="stretch" type="range" min="0" max="10.4" step="0.1" value="5.2" aria-label="How much the heights are stretched"></label>
+</div>
+
+<div id="tags"></div>
+
+<div class="bar">
+  <div class="row">
+    <button id="play" type="button">Raise the water</button>
+    <div class="track">
+      <input id="s" type="range" min="-7" max="12" step="0.1" value="-7" aria-label="Water line in metres above NAP">
+      <div class="ticks" id="ticks"></div>
+    </div>
+  </div>
+  <div class="note">Ground height: AHN4 on a 450 m grid (CC0). Heights are stretched, low ground most. This shows which land is lower than the line, not what would flood: dikes, dunes and pumps are left out.</div>
+</div>
+<div class="fail" id="fail">This picture needs WebGL 2, which this browser does not offer.</div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+  const Q = new URLSearchParams(location.search);
+  const W = SEA.w, H = SEA.h, NA = -32768;
+  const MIN = -7, MAX = 12;                             // slider range (m)
+  let K = 5.2;                                          // height stretch, set by the Height slider
+  const f1 = h => Math.sign(h) * Math.sqrt(Math.abs(h));
+  const f = h => f1(h) * K;
+
+  // ---- the grid ---------------------------------------------------------------
+  const bin = atob(SEA.z), cm = new Int16Array(W * H);
+  { const u8 = new Uint8Array(cm.buffer); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); }
+  const hAt = (c, r) => (c < 0 || r < 0 || c >= W || r >= H || cm[r * W + c] === NA) ? null : cm[r * W + c] / 100;
+
+  const id = new Int32Array(W * H).fill(-1);
+  let n = 0;
+  for (let i = 0; i < W * H; i++) if (cm[i] !== NA) id[i] = n++;
+  const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), sorted = new Float32Array(n);
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const k = id[r * W + c]; if (k < 0) continue;
+    const h = cm[r * W + c] / 100, z = f1(h);
+    pos[k * 3] = c - W / 2; pos[k * 3 + 1] = r - H / 2; pos[k * 3 + 2] = h; sorted[k] = h;
+    const e = hAt(c + 1, r), w = hAt(c - 1, r), s = hAt(c, r + 1), nn = hAt(c, r - 1);
+    // the slope of the unstretched surface; the shader turns it into a normal
+    nrm[k * 3] = ((e === null ? z : f1(e)) - (w === null ? z : f1(w))) / 2;
+    nrm[k * 3 + 2] = ((s === null ? z : f1(s)) - (nn === null ? z : f1(nn))) / 2;
+  }
+  sorted.sort();
+  const idx = [];
+  for (let r = 0; r < H - 1; r++) for (let c = 0; c < W - 1; c++) {
+    const a = id[r * W + c], b = id[r * W + c + 1], d = id[(r + 1) * W + c], e = id[(r + 1) * W + c + 1];
+    if (a >= 0 && b >= 0 && d >= 0) idx.push(a, d, b);
+    if (b >= 0 && d >= 0 && e >= 0) idx.push(b, d, e);
+  }
+  const shareBelow = lvl => {                            // share of land cells lower than lvl
+    let lo = 0, hi = n;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < lvl) lo = m + 1; else hi = m; }
+    return lo / n;
+  };
+
+  // ---- WebGL --------------------------------------------------------------------
+  const cv = document.getElementById('c');
+  const gl = cv.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: false });
+  if (!gl) { document.getElementById('fail').style.display = 'flex'; return; }
+
+  const VS = `#version 300 es
+  in vec3 aPos; in vec3 aNrm;
+  uniform mat4 uMVP; uniform float uSea; uniform float uK;
+  out float vH; out vec3 vN; out vec2 vXZ;
+  float f(float h){ return sign(h) * sqrt(abs(h)) * uK; }
+  void main(){
+    vH = aPos.z; vN = vec3(-aNrm.x * uK, 1.0, -aNrm.z * uK); vXZ = aPos.xy;
+    gl_Position = uMVP * vec4(aPos.x, f(max(aPos.z, uSea)), aPos.y, 1.0);
+  }`;
+  const FS = `#version 300 es
+  precision highp float;
+  in float vH; in vec3 vN; in vec2 vXZ;
+  uniform float uSea; uniform float uT;
+  out vec4 o;
+  void main(){
+    vec3 L = normalize(vec3(-0.55, 0.62, -0.56));
+    vec3 col;
+    if (vH < uSea) {
+      float d = clamp((uSea - vH) / 7.0, 0.0, 1.0);
+      col = mix(vec3(0.22, 0.71, 1.0), vec3(0.047, 0.247, 0.588), sqrt(d));
+      float rip = sin(vXZ.x * 0.9 + uT * 1.3) * sin(vXZ.y * 0.8 - uT * 1.1);
+      col *= 0.94 + 0.06 * rip;
+    } else {
+      float dif = max(dot(normalize(vN), L), 0.0);
+      float lit = 0.38 + 0.74 * dif;
+      if (vH < 0.0) {
+        float t = clamp(-vH / 6.0, 0.0, 1.0);
+        col = mix(vec3(0.54, 0.33, 0.08), vec3(1.0, 0.70, 0.28), sqrt(t));
+      } else {
+        float t = clamp(sqrt(vH) / 18.0, 0.0, 1.0);
+        col = t < 0.3 ? mix(vec3(0.04, 0.27, 0.23), vec3(0.20, 0.78, 0.56), t / 0.3)
+                      : mix(vec3(0.20, 0.78, 0.56), vec3(0.89, 1.0, 0.94), (t - 0.3) / 0.7);
+      }
+      col *= lit;
+    }
+    o = vec4(col, 1.0);
+  }`;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const pg = gl.createProgram();
+  gl.attachShader(pg, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(pg); gl.useProgram(pg);
+  const buf = (data, name) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    const l = gl.getAttribLocation(pg, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0); };
+  buf(pos, 'aPos'); buf(nrm, 'aNrm');
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW);
+  const U = name => gl.getUniformLocation(pg, name);
+  const uMVP = U('uMVP'), uSea = U('uSea'), uT = U('uT'), uK = U('uK');
+  gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
+
+  // ---- camera -------------------------------------------------------------------
+  const mul = (a, b) => { const o = new Float32Array(16);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++)
+      o[j * 4 + i] = a[i] * b[j * 4] + a[4 + i] * b[j * 4 + 1] + a[8 + i] * b[j * 4 + 2] + a[12 + i] * b[j * 4 + 3];
+    return o; };
+  const persp = (fov, asp, nr, fr) => { const t = 1 / Math.tan(fov / 2);
+    return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (fr + nr) / (nr - fr), -1, 0, 0, 2 * fr * nr / (nr - fr), 0]); };
+  const look = (e, c) => { let z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]]; const zl = Math.hypot(...z); z = z.map(v => v / zl);
+    let x = [z[2], 0, -z[0]]; const xl = Math.hypot(...x); x = x.map(v => v / xl);       // up (0,1,0) cross z
+    const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+    const d = v => -(v[0] * e[0] + v[1] * e[1] + v[2] * e[2]);
+    return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, d(x), d(y), d(z), 1]); };
+
+  // The picture sits a little above the middle, clear of the slider.
+  const LIFT = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0.17, 0, 1]);
+  const HOME = { az: -0.32, el: 0.74, dist: 1120 };
+  const cam = { ...HOME }, target = [0, 0, 18];
+  let auto = !Q.has('still') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let mvp = null, cssW = 1, cssH = 1;
+
+  const size = () => {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    cssW = cv.clientWidth; cssH = cv.clientHeight;
+    cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+    gl.viewport(0, 0, cv.width, cv.height);
+  };
+  addEventListener('resize', size); size();
+
+  // ---- the water line ---------------------------------------------------------------
+  const sl = document.getElementById('s'), elL = document.getElementById('lvl'), elP = document.getElementById('pct');
+  const fmt = v => (v > 0.04 ? '+' : v < -0.04 ? '−' : '') + Math.abs(v).toFixed(1);
+  let level = Q.has('level') ? Math.max(MIN, Math.min(MAX, +Q.get('level'))) : MIN;
+  let playing = null;
+  const setLevel = v => {
+    level = Math.max(MIN, Math.min(MAX, v));
+    sl.value = level.toFixed(1);
+    sl.style.setProperty('--fill', ((level - MIN) / (MAX - MIN) * 100) + '%');
+    elL.textContent = fmt(level);
+    elP.textContent = Math.round(shareBelow(level) * 100);
+  };
+  sl.addEventListener('input', () => { stop(); setLevel(+sl.value); });
+
+  const ticks = document.getElementById('ticks');
+  [[-6, '−6 m'], [-3, '−3'], [0, '0 m: sea level'], [3, '+3'], [6, '+6'], [9, '+9'], [12, '+12 m']].forEach(([v, t]) => {
+    const s = document.createElement('span'); s.textContent = t; s.style.left = ((v - MIN) / (MAX - MIN) * 100) + '%';
+    if (v === 0) s.className = 'zero'; ticks.appendChild(s);
+  });
+
+  const btn = document.getElementById('play');
+  const stop = () => { playing = null; btn.textContent = 'Raise the water'; };
+  const play = () => {
+    if (playing) return stop();
+    const from = level >= 5 ? MIN : level;
+    playing = { from, to: 5, t0: performance.now(), ms: (5 - from) * 1100 };
+    btn.textContent = 'Stop';
+  };
+  btn.addEventListener('click', play);
+
+  // ---- labels -------------------------------------------------------------------------
+  const tags = document.getElementById('tags');
+  const places = SEA.places.map(p => {
+    const el = document.createElement('div'); el.className = 'tag ' + (p.kind || 'mark'); tags.appendChild(el);
+    return { ...p, el, x: p.col - W / 2, z: p.row - H / 2 };
+  });
+  const drawTags = () => places.forEach(p => {
+    const wet = p.m < level, y = f(Math.max(p.m, level));
+    const cx = mvp[0] * p.x + mvp[4] * y + mvp[8] * p.z + mvp[12], cy = mvp[1] * p.x + mvp[5] * y + mvp[9] * p.z + mvp[13];
+    const cw = mvp[3] * p.x + mvp[7] * y + mvp[11] * p.z + mvp[15];
+    p.el.style.transform = `translate(${(cx / cw * .5 + .5) * cssW}px, ${(1 - (cy / cw * .5 + .5)) * cssH}px) ${p.kind === 'city' ? 'translate(-2.5px,-50%)' : 'translate(-50%,-100%)'}`;
+    p.el.classList.toggle('wet', wet);
+    p.el.innerHTML = p.kind === 'city' ? p.name
+                   : wet ? `<b>${p.name}</b> · ${(level - p.m).toFixed(1)} m under`
+                         : `<b>${p.name}</b> · ${Math.abs(p.m) >= 10 ? Math.round(p.m) : fmt(p.m)} m`;
+  });
+
+  const cb = document.getElementById('cities'), st = document.getElementById('stretch');
+  if (Q.has('nocities')) cb.checked = false;
+  const showCities = () => document.body.classList.toggle('hide-cities', !cb.checked);
+  cb.addEventListener('change', showCities); showCities();
+  if (Q.has('stretch')) st.value = +Q.get('stretch');
+  K = +st.value;
+  st.addEventListener('input', () => { K = +st.value; });
+
+  // ---- input ---------------------------------------------------------------------------
+  const ptrs = new Map(); let pinch = 0;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    cv.classList.add('drag'); auto = false; });
+  cv.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId)) return;
+    const [px, py] = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptrs.size === 1) {
+      cam.az -= (e.clientX - px) * 0.006;
+      cam.el = Math.max(0.12, Math.min(1.5, cam.el + (e.clientY - py) * 0.005));
+    } else if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch) cam.dist = Math.max(260, Math.min(1900, cam.dist * pinch / d));
+      pinch = d;
+    }
+  });
+  const up = e => { ptrs.delete(e.pointerId); pinch = 0; if (!ptrs.size) cv.classList.remove('drag'); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); auto = false;
+    cam.dist = Math.max(260, Math.min(1900, cam.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+  addEventListener('keydown', e => {
+    const step = e.shiftKey ? 1 : 0.1;
+    if (e.key === 'ArrowRight') { stop(); setLevel(level + step); }
+    else if (e.key === 'ArrowLeft') { stop(); setLevel(level - step); }
+    else if (e.key === ' ') play();
+    else if (e.key === 'r' || e.key === 'R') { stop(); setLevel(MIN); Object.assign(cam, HOME); K = 5.2; st.value = 5.2; }
+    else return;
+    e.preventDefault();
+  });
+
+  // ---- the frame -------------------------------------------------------------------------
+  setLevel(level);
+  const t00 = performance.now();
+  const frame = now => {
+    const t = (now - t00) / 1000;
+    if (playing) {
+      const u = Math.min(1, (now - playing.t0) / playing.ms);
+      setLevel(playing.from + (playing.to - playing.from) * u);
+      if (u >= 1) stop();
+    }
+    const az = cam.az + (auto ? Math.sin(t * 0.22) * 0.28 : 0);
+    const eye = [target[0] + cam.dist * Math.cos(cam.el) * Math.sin(az), cam.dist * Math.sin(cam.el),
+                 target[2] + cam.dist * Math.cos(cam.el) * Math.cos(az)];
+    mvp = mul(LIFT, mul(persp(0.62, cssW / cssH, 20, 5000), look(eye, [target[0], 0, target[2]])));
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(uMVP, false, mvp); gl.uniform1f(uSea, level); gl.uniform1f(uT, t); gl.uniform1f(uK, K);
+    gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_INT, 0);
+    drawTags();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

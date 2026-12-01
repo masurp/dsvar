@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From the map to two bars</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+  /* ==========================================================================
+     Week 7 lecture explainer — THE COUNTY MAP TURNS INTO TWO BARS.
+
+     The 2020 US presidential election by county, the lower 48, in four
+     states of one picture. A click moves to the next state, and the move is
+     animated over about a second and a half.
+
+       0  the map              county outlines filled by winner. Mostly
+                               Trump's colour, because land is not votes
+       1  one circle each      every county becomes a circle at its centre,
+                               area = votes cast. The cities pile up
+       2  pushed apart         the circles move until none hides another,
+                               each as close to home as it can stay
+       3  two bars             every circle splits into its Biden votes and
+                               its Trump votes, and the slices stack into two
+                               bars whose lengths are the two totals
+
+     WHY THIS ONE IS ANIMATED. Shown side by side, the map and the two bars
+     look like two different datasets, and the room has to take it on trust
+     that they are not. The animation is the proof: every county stays one
+     object the eye can follow from its outline to its circle to its slices,
+     so nothing can have been added or dropped on the way. That is object
+     constancy, the case where Heer & Robertson (2007, "Animated transitions
+     in statistical data graphics") found that animation helps a viewer
+     keep track across a change of chart. It is the part of week 7's lecture
+     on when animation earns its place; most of the time it does not.
+
+     The bars are honest: a county's circle splits in two, so each bar ends
+     at that candidate's total in the counties drawn. Votes for other
+     candidates are in the circles (area is all votes cast) and in neither bar.
+
+     DATA. data.js, written by R/build-week07-live.R (section COUNTY DOTS)
+     from the files week 6's deck uses: the county tally in
+     data/raw/us-county-2020-president.csv (compiled by Tony McGovern, MIT)
+     joined to the outlines in R's maps package. Alaska, Hawaii and
+     Virginia's independent cities have no outline there, so they are not
+     here either, exactly as in week 6. The pushed-apart positions are
+     worked out in R; this page does no physics.
+
+     Click, Enter, space or right arrow: next state (from the last one, back
+     to the map). Left arrow or Backspace: one state back, animated in
+     reverse. R replays the move into the current state. #N opens at state N,
+     counted from 0 (#0 the map ... #3 the bars). ?dark for the dark ground.
+     ?t=0.5 freezes the picture halfway (or any fraction) between state N
+     and the next, for checking a transition. Viewers who ask their system
+     for reduced motion get the four states without the moves. 2026-11-24.
+
+     COLOURS. Blue for Biden and red for Trump, the pair week 6's deck uses
+     (W6_PARTY in R/week06-figures.R), since 2026-12-01. Week 6 shows this
+     page too, after its circle map.
+
+     Drawn on a canvas, not SVG: 3,075 counties and some 120,000 corners
+     are redrawn on every frame of the first move.
+     ========================================================================== */
+  :root{
+    --ink:#1a1a17; --ink-2:#3a3a34; --ink-3:#5a5a52; --muted:#7a7a70; --faint:#9a9a90;
+    --hair:#e7e3d9; --border:#e0dcd0; --surface:#ffffff; --paper:#faf8f4;
+    --accent:#1e7c50; --accent-2:#2d9e87; --bad:#b4472f;
+    --biden:#3a6fb0; --trump:#c8443c;
+    --font:"Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  body.dark{
+    --ink:#e7ebea; --ink-2:#ccd8d6; --ink-3:#a2c5c0; --muted:#73a29b; --faint:#62928b;
+    --hair:#184d47; --border:#184d47; --surface:#003732; --paper:#002a26;
+    --accent:#63ba8a; --accent-2:#90d49c; --bad:#e2846a;
+    --biden:#6fa0dc; --trump:#e37a70;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:var(--font); background:transparent; color:var(--ink);
+       overflow:hidden; cursor:pointer; -webkit-tap-highlight-color:transparent;
+       display:flex; flex-direction:column}
+  .head{flex:0 0 auto; padding:13px 20px 6px; display:flex; align-items:baseline; gap:14px}
+  .kick{font-size:11px; font-weight:700; letter-spacing:.1em; color:var(--accent); text-transform:uppercase;
+        white-space:nowrap}
+  .task{font-size:15px; font-weight:700}
+  .setn{font-size:12px; color:var(--ink-3); margin-left:auto; white-space:nowrap;
+        font-variant-numeric:tabular-nums}
+  .setn b{color:var(--ink)}
+  .sw{display:inline-block; width:10px; height:10px; border-radius:50%; margin:0 5px 0 12px;
+      vertical-align:-1px}
+  .sw.b{background:var(--biden)} .sw.t{background:var(--trump)}
+  .stage{flex:1 1 auto; min-height:0; position:relative}
+  canvas{position:absolute; left:0; top:0; display:block}
+  .foot{flex:0 0 auto; padding:9px 20px 12px; border-top:1px solid var(--hair);
+        display:flex; gap:14px; align-items:flex-start}
+  .note{flex:1 1 auto; font-size:12px; line-height:1.45; color:var(--ink-3); min-height:35px}
+  .note b{color:var(--ink)}
+  .prog{flex:0 0 auto; font-size:11px; color:var(--faint); letter-spacing:.08em; align-self:center}
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="kick" id="kick">Step 1 of 4</div>
+  <div class="task" id="task"></div>
+  <div class="setn" id="setn"></div>
+</div>
+<div class="stage" id="stage"><canvas id="cv"></canvas></div>
+<div class="foot">
+  <div class="note" id="note"></div>
+  <div class="prog" id="prog"></div>
+</div>
+<script src="data.js"></script>
+<script>
+const D = COUNTY_DATA, N = D.n, T = D.totals;
+const mil = v => (v / 1e6).toFixed(1);
+const num = v => v.toLocaleString('en-US');
+
+const STEPS = [
+  {task:"The 2020 election, county by county.",
+   note:"<b>Every county has the colour of its winner.</b> Most of the ink is Trump's colour, because a large empty county takes up more of the map than a city does."},
+  {task:"One circle per county.",
+   note:"<b>The same counties as circles.</b> A circle's area is the number of votes cast in that county. Where the cities are, the circles lie on top of each other."},
+  {task:"The circles pushed apart.",
+   note:"<b>Pushed apart so none hides another.</b> Every circle stays as close to its county as it can. The colours now take up about as much room as the votes do."},
+  {task:"The same votes in two bars.",
+   note:"<b>The same votes, stacked.</b> Each circle splits into its votes for Biden and its votes for Trump: Biden " + mil(T.biden) + " million, Trump " + mil(T.trump) + " million. Alaska, Hawaii and Virginia's independent cities have no outline on this map, so their votes are missing from these bars."}
+];
+const LAST = STEPS.length - 1;
+const DUR = 1500;                       // one move, in milliseconds
+
+// ---- geometry, once ---------------------------------------------------------
+// Every outline piece is cut into short edges and each corner is given a place
+// on the county's circle, going round at the pace it goes round the outline.
+// A corner then travels in a straight line from outline to circle, and the
+// piece is a full circle at the end whatever shape it started as.
+const geo = new Array(N);
+(function(){
+  for (let i = 0; i < N; i++){
+    const cx = D.cx[i], cy = D.cy[i], rings = [];
+    for (const raw of D.rings[i]){
+      const m = raw.length / 2, px = new Float64Array(m), py = new Float64Array(m);
+      let x = 0, y = 0;
+      for (let k = 0; k < m; k++){ x += raw[2*k]; y += raw[2*k+1]; px[k] = x / 10; py[k] = y / 10; }
+      let per = 0, area = 0; const len = new Float64Array(m);
+      for (let k = 0; k < m; k++){
+        const q = (k + 1) % m;
+        len[k] = Math.hypot(px[q] - px[k], py[q] - py[k]); per += len[k];
+        area += px[k] * py[q] - px[q] * py[k];
+      }
+      if (per <= 0) continue;
+      const cuts = new Int32Array(m); let total = 0;
+      for (let k = 0; k < m; k++){ cuts[k] = Math.max(1, Math.ceil(len[k] / (per / 28))); total += cuts[k]; }
+      const vx = new Float32Array(total), vy = new Float32Array(total),
+            ca = new Float32Array(total), sa = new Float32Array(total);
+      const a0 = Math.atan2(py[0] - cy, px[0] - cx), dir = area >= 0 ? 1 : -1;
+      let o = 0, run = 0;
+      for (let k = 0; k < m; k++){
+        const q = (k + 1) % m;
+        for (let c = 0; c < cuts[k]; c++){
+          const f = c / cuts[k];
+          vx[o] = px[k] + (px[q] - px[k]) * f; vy[o] = py[k] + (py[q] - py[k]) * f;
+          const a = a0 + dir * 2 * Math.PI * (run + len[k] * f) / per;
+          ca[o] = Math.cos(a); sa[o] = Math.sin(a); o++;
+        }
+        run += len[k];
+      }
+      rings.push({vx, vy, ca, sa, n: total});
+    }
+    geo[i] = rings;
+  }
+})();
+
+// The bars: slices in order from west to east, so the bar fills the way the
+// eye already reads the map. start[c][i] is where county i's slice begins, in
+// votes; the last slice ends at the candidate's total.
+const order = Array.from({length:N}, (_, i) => i).sort((a, b) => D.dx[a] - D.dx[b]);
+const rank = new Float32Array(N), startB = new Float64Array(N), startT = new Float64Array(N);
+(function(){
+  let b = 0, t = 0;
+  order.forEach((i, k) => { rank[i] = k / (N - 1); startB[i] = b; startT[i] = t; b += D.biden[i]; t += D.trump[i]; });
+})();
+const bidenWon = new Uint8Array(N);
+for (let i = 0; i < N; i++) bidenWon[i] = D.biden[i] >= D.trump[i] ? 1 : 0;
+
+// ---- canvas -------------------------------------------------------------------
+const stage = document.getElementById('stage'), cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, S = 1, OX = 0, OY = 0;
+let COL = {};
+
+function hex(h){ return [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)]; }
+function readColours(){
+  const cs = getComputedStyle(document.body), g = n => cs.getPropertyValue(n).trim();
+  const dark = document.body.classList.contains('dark');
+  COL = { biden: g('--biden'), trump: g('--trump'), ink: g('--ink'), ink3: g('--ink-3'),
+          muted: g('--muted'), hair: g('--hair'),
+          line: dark ? 'rgba(0,42,38,.75)' : 'rgba(255,255,255,.8)' };
+  COL.b = hex(COL.biden); COL.t = hex(COL.trump);
+}
+function resize(){
+  const r = stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  // whole pixels, and the canvas told its size outright: stretched by a
+  // fraction of a pixel, every straight edge of the bars would blur
+  W = Math.max(50, Math.floor(r.width)); H = Math.max(50, Math.floor(r.height));
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const bw = D.box[2] - D.box[0], bh = D.box[3] - D.box[1], pad = 6;
+  S = Math.min((W - 2*pad) / bw, (H - 2*pad) / bh);
+  OX = (W - bw * S) / 2 - D.box[0] * S; OY = (H - bh * S) / 2 - D.box[1] * S;
+  draw();
+}
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const clamp01 = t => t < 0 ? 0 : t > 1 ? 1 : t;
+// A circle's radius on screen. Never under 0.8 px, or the smallest counties
+// (a few hundred votes) would not be drawn at all.
+const rad = i => Math.max(D.k * Math.sqrt(D.votes[i]) * S, 0.8);
+
+// ---- the three moves ----------------------------------------------------------
+function drawMorph(e){                   // outline (e = 0) to circle (e = 1)
+  ctx.lineJoin = 'round'; ctx.strokeStyle = COL.line; ctx.lineWidth = 0.5 + 0.2 * e;
+  for (let i = 0; i < N; i++){
+    const R = rad(i) * e, cxp = OX + D.cx[i] * S * e, cyp = OY + D.cy[i] * S * e, f = S * (1 - e);
+    ctx.beginPath();
+    for (const g of geo[i]){
+      const {vx, vy, ca, sa, n} = g;
+      ctx.moveTo(cxp + vx[0] * f + R * ca[0], cyp + vy[0] * f + R * sa[0]);
+      for (let k = 1; k < n; k++) ctx.lineTo(cxp + vx[k] * f + R * ca[k], cyp + vy[k] * f + R * sa[k]);
+      ctx.closePath();
+    }
+    ctx.fillStyle = bidenWon[i] ? COL.biden : COL.trump;
+    ctx.fill(); ctx.stroke();
+  }
+}
+function drawCircles(e){                 // at the centre (e = 0) to pushed apart (e = 1)
+  ctx.strokeStyle = COL.line; ctx.lineWidth = 0.7;
+  for (let i = 0; i < N; i++){
+    const x = OX + (D.cx[i] + (D.dx[i] - D.cx[i]) * e) * S,
+          y = OY + (D.cy[i] + (D.dy[i] - D.cy[i]) * e) * S, R = rad(i);
+    ctx.beginPath(); ctx.arc(x, y, R, 0, 6.2832);
+    ctx.fillStyle = bidenWon[i] ? COL.biden : COL.trump;
+    ctx.fill(); if (R > 1.2) ctx.stroke();
+  }
+}
+function bars(){                         // where the two bars sit, in pixels
+  const x0 = Math.round(Math.max(24, W * 0.07)), full = W - 2 * x0;
+  const perVote = full / Math.max(T.biden, T.trump);
+  const h = Math.round(Math.max(30, Math.min(90, H * 0.2)));
+  const gap = Math.round(Math.max(46, H * 0.15));
+  const top = Math.round((H - (2 * h + gap)) / 2 + 6);
+  return {x0, perVote, h, yB: top, yT: top + h + gap};
+}
+function piece(x, y, w, h, r){
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+  else ctx.rect(x, y, w, h);
+  ctx.fill();
+}
+function drawSplit(t){                   // pushed-apart circles (t = 0) to bars (t = 1)
+  const B = bars(), SPREAD = 0.55;        // the west leaves first, the east last
+  ctx.strokeStyle = COL.line; ctx.lineWidth = 0.7;
+  // still circles first, landed slices next, pieces in flight on top
+  // (slices land in order from the west, so what has landed is one solid
+  // stretch of each bar; drawn as one rectangle, since thousands of slices
+  // thinner than a pixel leave a ragged edge)
+  const flying = []; let landB = 0, landT = 0;
+  for (let i = 0; i < N; i++){
+    const e = ease(clamp01((t - rank[i] * SPREAD) / (1 - SPREAD)));
+    if (e <= 0){
+      const R = rad(i);
+      ctx.beginPath(); ctx.arc(OX + D.dx[i] * S, OY + D.dy[i] * S, R, 0, 6.2832);
+      ctx.fillStyle = bidenWon[i] ? COL.biden : COL.trump;
+      ctx.fill(); if (R > 1.2) ctx.stroke();
+    } else if (e >= 1){
+      landB = Math.max(landB, startB[i] + D.biden[i]); landT = Math.max(landT, startT[i] + D.trump[i]);
+    } else flying.push(i, e);
+  }
+  if (t >= 1){ landB = T.biden; landT = T.trump; }
+  ctx.fillStyle = COL.biden; ctx.fillRect(B.x0, B.yB, landB * B.perVote, B.h);
+  ctx.fillStyle = COL.trump; ctx.fillRect(B.x0, B.yT, landT * B.perVote, B.h);
+  for (let f = 0; f < flying.length; f += 2){
+    const i = flying[f], e = flying[f + 1], R = rad(i);
+    const x = OX + D.dx[i] * S, y = OY + D.dy[i] * S, won = bidenWon[i];
+    const from = won ? COL.b : COL.t;
+    // the loser's piece first, so the winner's colour stays on top at the start
+    for (const cand of (won ? [0, 1] : [1, 0])){
+      const to = cand ? COL.b : COL.t;
+      const wEnd = Math.max((cand ? D.biden[i] : D.trump[i]) * B.perVote, 0.6);
+      const xEnd = B.x0 + (cand ? startB[i] : startT[i]) * B.perVote, yEnd = cand ? B.yB : B.yT;
+      // thin early, tall late: a piece travels as a small sliver and only
+      // stretches to the bar's height as it lands, so the flight stays readable
+      const w = 2 * R + (wEnd - 2 * R) * e, h = 2 * R + (B.h - 2 * R) * e * e * e;
+      const mx = x + (xEnd + wEnd / 2 - x) * e, my = y + (yEnd + B.h / 2 - y) * e;
+      const c = Math.min(1, e * 2.5);
+      ctx.fillStyle = 'rgb(' + Math.round(from[0] + (to[0] - from[0]) * c) + ',' +
+        Math.round(from[1] + (to[1] - from[1]) * c) + ',' + Math.round(from[2] + (to[2] - from[2]) * c) + ')';
+      piece(mx - w / 2, my - h / 2, w, h, R * (1 - e));
+    }
+  }
+  if (t >= 1){
+    // at rest: a hairline wherever a county's slice is wide enough to be
+    // seen on its own
+    ctx.fillStyle = COL.line; ctx.globalAlpha = 0.45;
+    for (let i = 0; i < N; i++){
+      if (D.biden[i] * B.perVote > 3 && startB[i] > 0) ctx.fillRect(Math.round(B.x0 + startB[i] * B.perVote), B.yB, 1, B.h);
+      if (D.trump[i] * B.perVote > 3 && startT[i] > 0) ctx.fillRect(Math.round(B.x0 + startT[i] * B.perVote), B.yT, 1, B.h);
+    }
+    ctx.globalAlpha = 1;
+  }
+  const a = clamp01((t - 0.55) / 0.45);
+  if (a > 0){
+    ctx.globalAlpha = a; ctx.textBaseline = 'alphabetic';
+    for (const [name, v, y, col] of [['Biden', T.biden, B.yB, COL.biden], ['Trump', T.trump, B.yT, COL.trump]]){
+      ctx.textAlign = 'left';
+      ctx.font = '700 17px "Space Grotesk", system-ui, sans-serif'; ctx.fillStyle = col;
+      ctx.fillText(name, B.x0, y - 9);
+      const nw = ctx.measureText(name).width;
+      ctx.font = '500 14px "Space Grotesk", system-ui, sans-serif'; ctx.fillStyle = COL.ink;
+      ctx.fillText(mil(v) + ' million votes', B.x0 + nw + 10, y - 9);
+    }
+    ctx.textAlign = 'left'; ctx.font = '400 12px "Space Grotesk", system-ui, sans-serif'; ctx.fillStyle = COL.muted;
+    ctx.fillText('Each slice is one county, from the west coast on the left to the east coast on the right.',
+                 B.x0, B.yT + B.h + 22);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ---- state --------------------------------------------------------------------
+// pos runs from 0 to 3; a whole number is a state at rest, anything between is
+// a move in progress. Going back is the same move run the other way.
+let step = 0, pos = 0, raf = null, last = null;
+const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function draw(){
+  if (!W) return;
+  ctx.clearRect(0, 0, W, H);
+  pos = Math.max(0, Math.min(LAST, pos));
+  const seg = Math.min(LAST - 1, Math.floor(pos)), t = pos - seg;
+  if (seg === 0){ if (t >= 1) drawCircles(0); else drawMorph(ease(t)); }
+  else if (seg === 1) drawCircles(ease(t));
+  else drawSplit(t);
+}
+function frame(now){
+  // the first frame of a move has no frame before it to measure from
+  const dt = last === null ? 16 : Math.max(0, Math.min(64, now - last)); last = now;
+  const gap = step - pos, far = Math.max(1, Math.abs(gap));     // several clicks: catch up
+  const move = dt / DUR * far;
+  if (Math.abs(gap) <= move){ pos = step; draw(); raf = null; return; }
+  pos += Math.sign(gap) * move; draw();
+  raf = requestAnimationFrame(frame);
+}
+function setStep(i, jump){
+  step = Math.max(0, Math.min(LAST, i));
+  const s = STEPS[step];
+  document.getElementById('kick').textContent = 'Step ' + (step + 1) + ' of ' + STEPS.length;
+  document.getElementById('task').textContent = s.task;
+  document.getElementById('note').innerHTML = s.note;
+  document.getElementById('prog').textContent = (step + 1) + ' / ' + STEPS.length;
+  document.getElementById('setn').innerHTML = step < LAST
+    ? 'Counties won <span class="sw t"></span>Trump <b>' + num(T.wonTrump) + '</b><span class="sw b"></span>Biden <b>' + num(T.wonBiden) + '</b>'
+    : 'Votes, in millions <span class="sw t"></span>Trump <b>' + mil(T.trump) + '</b><span class="sw b"></span>Biden <b>' + mil(T.biden) + '</b>';
+  if (history.replaceState) history.replaceState(null, '', location.search + '#' + step);
+  if (jump || reduced){ pos = step; if (raf) cancelAnimationFrame(raf); raf = null; draw(); return; }
+  if (!raf){ last = null; raf = requestAnimationFrame(frame); }
+}
+const next = () => step >= LAST ? setStep(0, true) : setStep(step + 1);
+
+document.body.addEventListener('click', next);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight'){ e.preventDefault(); next(); }
+  if (e.key === 'ArrowLeft' || e.key === 'Backspace'){ e.preventDefault(); setStep(step - 1); }
+  if ((e.key === 'r' || e.key === 'R') && step > 0){ pos = step - 1; setStep(step); }
+});
+
+const Q = new URLSearchParams(location.search);
+if (Q.has('dark')) document.body.classList.add('dark');
+if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches
+    && !Q.has('light')) document.body.classList.add('dark');
+readColours();
+const h = location.hash.replace('#', '');
+setStep(/^\d+$/.test(h) ? +h : 0, true);
+// ?t=0.5: hold the picture that far into the move out of this state.
+if (Q.has('t') && step < LAST) pos = step + clamp01(parseFloat(Q.get('t')) || 0);
+if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
+resize();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+</script>
+</body>
+</html>
