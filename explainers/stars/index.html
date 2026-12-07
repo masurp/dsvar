@@ -1,0 +1,1198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>
+/* Inside a lecture deck this page fills a slide. A click here moves the
+   keyboard into this page, and the deck would then be stuck. So when the page
+   is embedded, the keys a deck is driven with go back to the deck; this page
+   is then driven with the mouse. In a text box, typing is left alone: only
+   Page Up and Page Down (a clicker's keys) go to the deck, and the arrows too
+   while the box is empty. Opened on its own, the page keeps all its keys. */
+(function () {
+  if (window.parent === window) return;
+  var KEYS = { ArrowRight: "next", ArrowDown: "next", PageDown: "next", " ": "next",
+               ArrowLeft: "prev", ArrowUp: "prev", PageUp: "prev" };
+  window.addEventListener("keydown", function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || !KEYS[e.key]) return;
+    var t = e.target, tag = t && t.tagName;
+    var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable);
+    if (typing) {
+      var page = e.key === "PageDown" || e.key === "PageUp";
+      var arrow = e.key === "ArrowRight" || e.key === "ArrowLeft";
+      if (!(page || (arrow && tag === "INPUT" && !t.value))) return;
+    }
+    e.preventDefault(); e.stopImmediatePropagation();
+    window.parent.postMessage({ dsvarDeck: KEYS[e.key] }, "*");
+  }, true);
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>The constellation that falls apart</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+  /* ==========================================================================
+     Week 7 lecture explainer — THE CONSTELLATION THAT FALLS APART.
+
+     70,067 stars and the Sun. EVERY STAR IS ONE DOT, and it stays that dot in
+     all five views: the same size (its brightness as seen from Earth, so the
+     eye can follow it) and the same colour (its real one). Only the position
+     changes, and the move from one view to the next is animated so that a
+     star can be followed from the sky into each chart.
+
+       1  the sky from Earth   the 8,920 stars the eye can see, where they
+                               appear on the sky. Orion, the Big Dipper and
+                               Cassiopeia are drawn with lines
+       2  step sideways        the camera leaves Earth and moves sideways.
+                               Now all 70,067 stars are drawn where they are
+                               in space. The lines of the constellation
+                               stretch, because its stars are at very
+                               different distances. Depth is the data here,
+                               which is the honest case for a 3-D picture
+       3  colour and light     the Hertzsprung-Russell diagram: x = colour
+                               index B-V, y = absolute magnitude, bright at
+                               the top. Zoom, pan, search
+       4  near or bright?      x = distance in light-years (log scale),
+                               y = apparent magnitude. The line is magnitude
+                               6.5, the faintest the eye can see
+       5  who is out there     the stars stacked into columns by spectral
+                               class: on the left every catalogued star
+                               within 10 parsecs (32.6 light-years), on the
+                               right every star the eye can see. The night
+                               sky is a biased sample
+
+     WHY THIS ONE IS ANIMATED. Object constancy again (see county-dots): a
+     scatterplot of stars and a picture of the night sky look like two
+     different things, and the flight between them is the proof that they are
+     one table drawn twice. It is also week 7's question, "where should the
+     reader look?", asked five times of the same rows; each view says in one
+     sentence what to look at.
+
+     WHAT THE MARKS MEAN.
+       size     apparent magnitude as seen from Earth, in every view (the dot
+                does not grow when the camera comes close). The stars the eye
+                cannot see (fainter than 6.5) are drawn small and dim, and not
+                at all in view 1.
+       colour   from the colour index B-V: B-V to a temperature (Ballesteros
+                2012), the temperature to the colour of a glowing body
+                (Planck's law, CIE 1931 observer in the Gaussian fit of Wyman,
+                Sloan and Shirley 2013, sRGB). Not exaggerated. A star with no
+                measured B-V takes the typical colour of its spectral class.
+       gold     a gold ring is this page pointing: the Sun, the star that was
+                searched for or tapped, and in view 5 the nearby stars that the
+                eye can see.
+     The Sun is the last row of the data. It is a ringed dot in view 3 and a
+     marker at the origin in view 2; it is not in views 1, 4 and 5.
+
+     DATA. data.js, written by R/build-week07-stars.R from the HYG Database
+     v4.4 (David Nash, astronexus, https://codeberg.org/astronexus/hyg,
+     CC BY-SA 4.0; a merge of the Hipparcos, Yale Bright Star and Gliese
+     catalogues). Kept: apparent magnitude <= 6.5 at any distance, plus every
+     star within 250 parsecs. 205 naked-eye stars have no usable distance in
+     the source: they are on the sky in view 1 and nowhere else. Distances are
+     the catalogue's (mostly Hipparcos parallaxes); newer measurements differ
+     by a few per cent for the far stars. Absolute magnitude and luminosity
+     are worked out here as HYG does: M = m - 5 log10(d / 10 pc) and
+     L = 10^(0.4 (4.85 - M)) Suns. EVERY NUMBER ON THE PAGE IS COUNTED FROM
+     data.js WHEN IT LOADS (see STATS below); none is typed.
+
+     KNOWN LIMITS, to say out loud. Beyond 250 parsecs (815 light-years) only
+     naked-eye stars are in the data, so view 2 shows a ball of stars around
+     the Sun: that ball is the edge of the data, not of anything real. View 4
+     shades the corner that is missing for the same reason. In view 5 even
+     the 10-parsec sample misses some of the faintest stars, so the true share
+     of red dwarfs is higher than the one printed. A handful of spectral types
+     in the source are odd (Capella is typed M1); they are shown as given.
+     In view 5 a star that is both nearby and visible is one dot, on the left,
+     ringed; the percentages on the right count it too.
+
+     PARAMETERS (constants in the script below).
+       FOV_SKY 42      vertical field of view in view 1, degrees
+       FOV_SPACE 80    horizontal field of view in view 2, degrees
+       LOOK 0.42       in view 2 the camera looks at the point this fraction
+                       of the way from the Sun to the figure's farthest star
+       SIDE 1.7        and ends this many times that distance to the side
+                       (Orion: 1,411 light-years; the Big Dipper: 88)
+       MOVE 2.6 s      one flight between views; STEP 5.5 s the move sideways;
+                       STAG 0.55: how far the stars' departures are spread
+       NEAR 10 pc      from data.js (pc_near); EYE 6.5 from data.js (mag_eye)
+
+     CONTROLS. Buttons, keys 1-5, left and right arrows: change the view.
+     Clicking empty space does nothing but drop the pinned star. Drag: look
+     around (1), orbit (2), pan (3, 4). Wheel or pinch: zoom. Double-click:
+     reset the zoom. Hover or tap a star: its card. The search box finds a
+     star by name ("Vega", "alpha ori", "HIP 70890", "HD 39801") and flies to
+     it. It is not focused on load, so the deck keeps its keys; Esc leaves it.
+     In view 2 the slider moves the camera between Earth and the side, and R
+     replays the move.
+
+     URL. #1 ... #5 opens at a view. ?star=Betelgeuse pins a star (and zooms
+     to it in views 3 and 4). ?fig=orion|dipper|cassiopeia chooses the
+     constellation. ?side=0.4 puts view 2's camera that fraction of the way
+     out. ?still: no animation at all, final states only (for screenshots;
+     also what a viewer who asks for reduced motion gets). ?from=1&t=0.5
+     freezes the flight from view 1 into the view in the hash halfway.
+     ?fps shows the frame time. The page is always dark: it ignores ?dark.
+
+     COMPACT LAYOUT. In a frame less than 430 px high (a slide gives this page
+     1058 x 367) the heading is one line and the sentence a shorter one, the
+     constellations, slider, view buttons and credit share one bottom row,
+     the buttons of the other views show only their number, the axis titles
+     move inside the plot, fewer landmarks are named, and the card is wider
+     and shorter. Nothing else changes.
+
+     Drawn with WebGL point sprites (one draw call, 70,068 points) under a 2-D
+     canvas for axes, lines and labels. Without WebGL the page shows
+     fallback.png and says so. 2026-12-02.
+     ========================================================================== */
+  :root{
+    --ink:#eef2ff; --ink-2:#c3cde6; --muted:#8e9bbb; --gold:#ffd28a; --blue:#9fbcff;
+    --panel:rgba(12,18,34,.82); --line:rgba(150,172,230,.26);
+    --font:"Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#03050b}
+  body{font-family:var(--font); color:var(--ink); overflow:hidden; -webkit-tap-highlight-color:transparent;
+       -webkit-user-select:none; user-select:none}
+  canvas{position:absolute; inset:0; width:100%; height:100%; display:block}
+  #ov{touch-action:none; cursor:grab}
+  #ov.grabbing{cursor:grabbing}
+  #ov.point{cursor:pointer}
+  .head{position:absolute; left:22px; top:12px; right:270px; pointer-events:none}
+  .kick{font-size:13px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--gold)}
+  .title{font-size:22px; font-weight:700; line-height:1.2; margin-top:1px; text-shadow:0 0 18px #03050b}
+  .say{font-size:15px; line-height:1.32; color:var(--ink-2); margin-top:3px; max-width:770px; text-shadow:0 0 10px #03050b, 0 0 4px #03050b}
+  .say b{color:var(--ink); font-weight:700}
+  .search{position:absolute; right:18px; top:14px; width:232px}
+  .search input{width:100%; height:34px; padding:0 12px 0 32px; font:500 15px var(--font); color:var(--ink);
+       background:var(--panel); border:1px solid var(--line); border-radius:17px; outline:none;
+       -webkit-user-select:text; user-select:text}
+  .search input::placeholder{color:var(--muted)}
+  .search input:focus{border-color:var(--gold)}
+  .search svg{position:absolute; left:11px; top:10px; width:14px; height:14px; stroke:var(--muted); fill:none; stroke-width:2}
+  .hits{position:absolute; top:38px; left:0; right:0; background:rgba(10,15,30,.96); border:1px solid var(--line);
+       border-radius:10px; overflow:hidden; display:none; z-index:5}
+  .hits div{padding:6px 12px; font-size:14px; cursor:pointer; display:flex; justify-content:space-between; gap:10px; white-space:nowrap}
+  .hits div span{color:var(--muted); font-size:13px}
+  .hits div.on, .hits div:hover{background:rgba(120,150,230,.2)}
+  .nav{position:absolute; left:50%; bottom:11px; transform:translateX(-50%); display:flex; gap:6px; white-space:nowrap}
+  .nav button, .chips button{font:500 14px var(--font); color:var(--ink-2); background:var(--panel); border:1px solid var(--line);
+       border-radius:17px; height:34px; padding:0 12px 0 6px; cursor:pointer; display:flex; align-items:center; gap:7px}
+  .nav button i{font-style:normal; font-weight:700; font-size:13px; width:22px; height:22px; border-radius:50%;
+       display:inline-flex; align-items:center; justify-content:center; background:rgba(150,172,230,.16); color:var(--ink-2)}
+  .nav button:hover, .chips button:hover{border-color:rgba(190,205,255,.6); color:var(--ink)}
+  .nav button.on{border-color:var(--gold); color:#fff; background:rgba(40,36,30,.9)}
+  .nav button.on i{background:var(--gold); color:#221a08}
+  .ctl{position:absolute; left:50%; bottom:54px; transform:translateX(-50%); display:flex; align-items:center; gap:14px;
+       white-space:nowrap; transition:opacity .4s}
+  .ctl.off{opacity:0; pointer-events:none}
+  .chips{display:flex; gap:6px}
+  .chips button{padding:0 13px; height:30px; font-size:13px}
+  .chips button.on{border-color:var(--blue); color:#fff; background:rgba(30,44,84,.9)}
+  .side{display:flex; align-items:center; gap:9px; font-size:13px; color:var(--ink-2); background:var(--panel);
+       border:1px solid var(--line); border-radius:15px; height:30px; padding:0 13px}
+  .side.off{display:none}
+  .side output{min-width:178px; color:var(--ink); font-variant-numeric:tabular-nums}
+  input[type=range]{-webkit-appearance:none; appearance:none; width:170px; height:16px; background:transparent; margin:0; cursor:pointer}
+  input[type=range]::-webkit-slider-runnable-track{height:3px; border-radius:2px; background:rgba(160,180,235,.4)}
+  input[type=range]::-moz-range-track{height:3px; border-radius:2px; background:rgba(160,180,235,.4)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:16px; height:16px; margin-top:-6.5px; border-radius:50%; background:var(--gold); border:0}
+  input[type=range]::-moz-range-thumb{width:16px; height:16px; border-radius:50%; background:var(--gold); border:0}
+  .hint{position:absolute; right:20px; top:54px; font-size:13px; color:var(--muted); pointer-events:none; white-space:nowrap}
+  .credit{position:absolute; right:20px; bottom:19px; font-size:13px; color:var(--muted); pointer-events:none; white-space:nowrap}
+  @media (max-width:1000px){ .credit{display:none} }
+
+  .card{position:absolute; left:0; top:0; width:268px; padding:11px 14px 12px; background:rgba(9,14,28,.93); border:1px solid var(--line);
+       border-radius:12px; pointer-events:none; opacity:0; transition:opacity .15s; box-shadow:0 8px 30px rgba(0,0,0,.5); z-index:4}
+  .card.on{opacity:1}
+  .card h3{margin:0; font-size:18px; font-weight:700; display:flex; align-items:center; gap:8px; line-height:1.2}
+  .card h3 u{flex:0 0 auto; width:12px; height:12px; border-radius:50%; display:inline-block; text-decoration:none}
+  .card .alt{font-size:13px; color:var(--muted); margin:2px 0 7px}
+  .card table{border-collapse:collapse; width:100%; font-size:13.5px}
+  .card td{padding:1.5px 0; vertical-align:top; color:var(--ink)}
+  .card td:first-child{color:var(--muted); padding-right:10px; white-space:nowrap}
+  .card .lum{margin-top:7px; padding-top:7px; border-top:1px solid var(--line); font-size:14px; color:var(--gold)}
+  .fps{position:absolute; left:20px; bottom:19px; font-size:13px; color:var(--gold); pointer-events:none}
+  .nogl{position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:#03050b}
+  .nogl img{max-width:100%; max-height:calc(100% - 50px)}
+  .nogl p{margin:0; font-size:15px; color:var(--ink-2)}
+  /* compact: a short frame, such as the 1058 x 367 a slide gives this page. One heading line, one sentence line,
+     and one bottom row that holds the constellations, the slider, the view buttons and the credit. */
+  .compact .head{top:7px; left:16px; right:200px; white-space:nowrap}
+  .compact .kick{display:inline; margin-right:9px}
+  .compact .title{display:inline; font-size:17px}
+  .compact .say{font-size:13.5px; margin-top:1px; max-width:none; overflow:hidden; text-overflow:ellipsis}
+  .compact .search{top:8px; right:12px; width:176px}
+  .compact .search input{height:30px; font-size:14px}
+  .compact .search svg{top:8px}
+  .compact .hits{top:33px}
+  .compact .hint{display:none}
+  .compact .nav{left:auto; right:186px; bottom:8px; transform:none; gap:5px}
+  .compact .nav button{height:30px; padding:0 11px 0 4px; font-size:13.5px}
+  .compact .nav button:not(.on){padding:0 4px}
+  .compact .nav button:not(.on) span{display:none}
+  .compact .ctl{left:12px; bottom:8px; transform:none; gap:8px}
+  .compact .chips{gap:4px}
+  .compact .chips button{padding:0 10px}
+  .compact .side{padding:0 10px; gap:7px}
+  .compact .side output{min-width:52px}
+  .compact input[type=range]{width:104px}
+  .compact .credit{right:12px; bottom:14px}
+  .compact .card{width:336px; padding:8px 12px 9px}
+  .compact .card h3{font-size:16px}
+  .compact .card .alt{margin:1px 0 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .compact .card table{font-size:13px}
+  .compact .card td{padding:0.5px 0}
+  .compact .card td:first-child{padding-right:14px}
+  .compact .card .lum{margin-top:5px; padding-top:5px; font-size:13.5px}
+  @media (max-width:760px){ .nav button{padding:0 6px; } .nav button span{display:none} .hint,.credit{display:none}
+       .head{right:18px; top:54px} .search{left:18px; width:auto} .side output{min-width:0} input[type=range]{width:110px} }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="ov"></canvas>
+<div class="head"><div class="kick" id="kick"></div><div class="title" id="title"></div><div class="say" id="say"></div></div>
+<div class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg>
+  <input id="q" type="text" placeholder="Find a star…" autocomplete="off" spellcheck="false" aria-label="Find a star by name">
+  <div class="hits" id="hits"></div></div>
+<div class="ctl off" id="ctl">
+  <div class="chips" id="chips"></div>
+  <label class="side off" id="side">Earth <input id="slide" type="range" min="0" max="1" step="0.001" value="0" aria-label="How far the camera has moved sideways"> <output id="sideOut"></output></label>
+</div>
+<div class="nav" id="nav"></div>
+<div class="hint" id="hint"></div>
+<div class="credit" id="credit"></div>
+<div class="card" id="card"></div>
+<div class="fps" id="fps"></div>
+<div class="nogl" id="nogl"><img src="fallback.png" alt="A still of the star explainer: Orion seen from the side, its stars strung out between 252 and 1,977 light-years from the Sun"><p>This page needs WebGL, which this browser has switched off. The picture is a still of it.</p></div>
+<noscript><img src="fallback.png" alt="A still of the star explainer" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain"></noscript>
+
+<script src="data.js"></script>
+<script>
+(function(){
+'use strict';
+// ============================================================================ parameters
+const FOV_SKY = 42, FOV_SPACE = 80, SIDE = 1.7, LOOK = 0.42;
+const MOVE = 2600, FADE = 1300, STEP = 5500, STAG = 0.55, K = 3.2;
+const VIEWS = ['sky', 'space', 'hr', 'near', 'who'];
+
+const D = STARS_DATA, N = D.n, LY = D.ly_per_pc, SUN = D.i_sun, NEYE = D.n_eye, EYE = D.mag_eye;
+const Q = new URLSearchParams(location.search);
+const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const STILL = Q.has('still') || reduced;
+const $ = id => document.getElementById(id);
+const fmt = (x, d) => x.toLocaleString('en-GB', {maximumFractionDigits: d || 0, minimumFractionDigits: d || 0});
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const ease = t => t * t * (3 - 2 * t);
+const log10 = Math.log10;
+
+// ============================================================================ data
+function b64(s, T){ const bin = atob(s), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); }
+const C = D.cols;
+const qra = b64(C.ra, Uint16Array), qdec = b64(C.dec, Int16Array), qdist = b64(C.dist, Uint16Array),
+      qmag = b64(C.mag, Int16Array), qci = b64(C.ci, Int16Array), cls = b64(C.cls, Uint8Array),
+      con = b64(C.con, Uint8Array), sp = b64(C.sp, Uint16Array), hip = b64(C.hip, Uint32Array), hd = b64(C.hd, Uint32Array);
+const PX = new Float32Array(N), PY = new Float32Array(N), PZ = new Float32Array(N);
+const dpc = new Float32Array(N), mag = new Float32Array(N), absm = new Float32Array(N), ci = new Float32Array(N),
+      known = new Uint8Array(N), seed = new Float32Array(N), msize = new Float32Array(N);
+const FAR = 1000;                         // parsecs: where a star with no distance is put, for the sky only
+let rnd = 20261202; const rand = () => (rnd = (rnd * 1664525 + 1013904223) >>> 0) / 4294967296;
+for (let i = 0; i < N; i++){
+  const ra = qra[i] / 65536 * 2 * Math.PI, de = qdec[i] / 32767 * Math.PI / 2;
+  known[i] = qdist[i] > 0 ? 1 : 0;
+  const d = known[i] ? Math.pow(10, qdist[i] / 65535 * 3) : (i === SUN ? 0 : FAR);
+  dpc[i] = known[i] ? d : NaN;
+  PX[i] = d * Math.cos(de) * Math.cos(ra); PY[i] = d * Math.cos(de) * Math.sin(ra); PZ[i] = d * Math.sin(de);
+  mag[i] = qmag[i] / 100; msize[i] = mag[i];
+  absm[i] = known[i] ? mag[i] - 5 * log10(d / 10) : NaN;
+  ci[i] = qci[i] === -32768 ? NaN : qci[i] / 1000;
+  seed[i] = rand();
+}
+absm[SUN] = D.sun_absmag; msize[SUN] = 0.6;
+const lumOf = i => Math.pow(10, 0.4 * (D.sun_absmag - absm[i]));
+const NAMES = new Map(); for (const r of D.names) NAMES.set(r[0], r);
+function nameOf(i){ const r = NAMES.get(i);
+  return (r && (r[1] || r[2])) || (hip[i] ? 'HIP ' + hip[i] : hd[i] ? 'HD ' + hd[i] : r ? r[3] : 'star ' + i); }
+const BYNAME = new Map(); for (const r of D.names) if (r[1]) BYNAME.set(r[1].toLowerCase(), r[0]);
+
+const CONS = {And:'Andromeda',Ant:'Antlia',Aps:'Apus',Aql:'Aquila',Aqr:'Aquarius',Ara:'Ara',Ari:'Aries',Aur:'Auriga',Boo:'Boötes',
+  Cae:'Caelum',Cam:'Camelopardalis',Cap:'Capricornus',Car:'Carina',Cas:'Cassiopeia',Cen:'Centaurus',Cep:'Cepheus',Cet:'Cetus',
+  Cha:'Chamaeleon',Cir:'Circinus',CMa:'Canis Major',CMi:'Canis Minor',Cnc:'Cancer',Col:'Columba',Com:'Coma Berenices',
+  CrA:'Corona Australis',CrB:'Corona Borealis',Crt:'Crater',Cru:'Crux',Crv:'Corvus',CVn:'Canes Venatici',Cyg:'Cygnus',Del:'Delphinus',
+  Dor:'Dorado',Dra:'Draco',Equ:'Equuleus',Eri:'Eridanus',For:'Fornax',Gem:'Gemini',Gru:'Grus',Her:'Hercules',Hor:'Horologium',
+  Hya:'Hydra',Hyi:'Hydrus',Ind:'Indus',Lac:'Lacerta',Leo:'Leo',Lep:'Lepus',Lib:'Libra',LMi:'Leo Minor',Lup:'Lupus',Lyn:'Lynx',
+  Lyr:'Lyra',Men:'Mensa',Mic:'Microscopium',Mon:'Monoceros',Mus:'Musca',Nor:'Norma',Oct:'Octans',Oph:'Ophiuchus',Ori:'Orion',
+  Pav:'Pavo',Peg:'Pegasus',Per:'Perseus',Phe:'Phoenix',Pic:'Pictor',PsA:'Piscis Austrinus',Psc:'Pisces',Pup:'Puppis',Pyx:'Pyxis',
+  Ret:'Reticulum',Scl:'Sculptor',Sco:'Scorpius',Sct:'Scutum',Ser:'Serpens',Sex:'Sextans',Sge:'Sagitta',Sgr:'Sagittarius',
+  Tau:'Taurus',Tel:'Telescopium',TrA:'Triangulum Australe',Tri:'Triangulum',Tuc:'Tucana',UMa:'Ursa Major',UMi:'Ursa Minor',
+  Vel:'Vela',Vir:'Virgo',Vol:'Volans',Vul:'Vulpecula'};
+const CLASS_SAY = ['class O: the hottest, blue', 'class B: very hot, blue-white', 'class A: hot, white', 'class F: yellow-white',
+  'class G: yellow, like the Sun', 'class K: cooler, orange', 'class M: the coolest, red', 'a white dwarf: the dead core of a star',
+  'an unusual type', 'no type recorded'];
+
+// ---- colour: B-V -> temperature -> the colour of a glowing body ---------------------------
+const LUT_N = 256, LUT_LO = -0.4, LUT_HI = 2.4, LUT = new Float32Array(LUT_N * 3);
+(function(){
+  const g = (l, m, s1, s2) => { const t = (l - m) / (l < m ? s1 : s2); return Math.exp(-0.5 * t * t); };
+  for (let k = 0; k < LUT_N; k++){
+    const bv = LUT_LO + (LUT_HI - LUT_LO) * k / (LUT_N - 1);
+    const T = 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
+    let X = 0, Y = 0, Z = 0;
+    for (let l = 380; l <= 780; l += 5){
+      const m = l * 1e-9, B = 1 / (Math.pow(m, 5) * (Math.exp(0.014387769 / (m * T)) - 1));
+      X += B * (1.056 * g(l, 599.8, 37.9, 31.0) + 0.362 * g(l, 442.0, 16.0, 26.7) - 0.065 * g(l, 501.1, 20.4, 26.2));
+      Y += B * (0.821 * g(l, 568.8, 46.9, 40.5) + 0.286 * g(l, 530.9, 16.3, 31.1));
+      Z += B * (1.217 * g(l, 437.0, 11.8, 36.0) + 0.681 * g(l, 459.0, 26.0, 13.8));
+    }
+    let r = 3.2406 * X - 1.5372 * Y - 0.4986 * Z, gg = -0.9689 * X + 1.8758 * Y + 0.0415 * Z, b = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    const mx = Math.max(r, gg, b); const enc = v => { v = Math.max(0, v / mx); return v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; };
+    LUT[k * 3] = enc(r); LUT[k * 3 + 1] = enc(gg); LUT[k * 3 + 2] = enc(b);
+  }
+})();
+const CLASS_BV = [-0.3, -0.15, 0.1, 0.45, 0.65, 1.0, 1.5, 0.2, 1.5, 0.65];
+const COL = new Float32Array(N * 3);
+for (let i = 0; i < N; i++){
+  const bv = isNaN(ci[i]) ? CLASS_BV[cls[i]] : ci[i];
+  const k = Math.round(clamp((bv - LUT_LO) / (LUT_HI - LUT_LO), 0, 1) * (LUT_N - 1)) * 3;
+  COL[i * 3] = LUT[k]; COL[i * 3 + 1] = LUT[k + 1]; COL[i * 3 + 2] = LUT[k + 2];
+}
+const css = i => 'rgb(' + [0, 1, 2].map(j => Math.round(COL[i * 3 + j] * 255)).join(',') + ')';
+
+// ============================================================================ STATS: every number the page prints
+const S = {};
+(function(){
+  S.n = N - 1; S.eye = NEYE; S.eyeKnown = 0; S.eyeOutshine = 0;
+  S.nearLy = D.pc_near * LY; S.maxLy = D.pc_max * LY;
+  S.near = []; S.nearEye = 0; S.nearByClass = new Array(9).fill(0); S.eyeByClass = new Array(9).fill(0);
+  S.nearM = 0; S.nearMeye = 0; S.hr = 0;
+  for (let i = 0; i < N - 1; i++){
+    const c = Math.min(cls[i], 8), eye = i < NEYE, near = known[i] && dpc[i] <= D.pc_near;
+    if (eye){ S.eyeByClass[c]++; if (known[i]){ S.eyeKnown++; if (absm[i] < D.sun_absmag) S.eyeOutshine++; } }
+    if (near){ S.near.push(i); S.nearByClass[c]++; if (eye) S.nearEye++; if (c === 6){ S.nearM++; if (eye) S.nearMeye++; } }
+    if (known[i] && !isNaN(ci[i])) S.hr++;
+  }
+  S.dust = S.n - S.eye;
+  // a star exactly like the Sun is at magnitude EYE at this distance
+  S.sunGoneLy = Math.pow(10, (EYE - D.sun_absmag) / 5 + 1) * LY;
+  S.figs = D.figures.map(f => {
+    const ly = f.stars.map(i => dpc[i] * LY), sorted = ly.slice().sort((a, b) => a - b);
+    let best = [0, 0];                    // the largest group within 10 light-years of one another
+    for (let a = 0; a < sorted.length; a++){ let b = a; while (b + 1 < sorted.length && sorted[b + 1] - sorted[a] <= 10) b++;
+      if (b - a > best[1] - best[0]) best = [a, b]; }
+    let ux = 0, uy = 0, uz = 0;
+    for (const i of f.stars){ ux += PX[i] / dpc[i]; uy += PY[i] / dpc[i]; uz += PZ[i] / dpc[i]; }
+    const ul = Math.hypot(ux, uy, uz), u = [ux / ul, uy / ul, uz / ul];
+    // e3: north, as far as it is square to the line of sight; perp: the sideways direction, so that from there
+    // the line of sight runs left to right across the screen
+    const e3l = Math.sqrt(1 - u[2] * u[2]), e3 = [-u[2] * u[0] / e3l, -u[2] * u[1] / e3l, (1 - u[2] * u[2]) / e3l];
+    const perp = [u[1] * e3[2] - u[2] * e3[1], u[2] * e3[0] - u[0] * e3[2], u[0] * e3[1] - u[1] * e3[0]];
+    const h = LOOK * sorted[sorted.length - 1] / LY;
+    return {name: f.name, key: f.key, stars: f.stars, lines: f.lines, minLy: sorted[0], maxLy: sorted[sorted.length - 1],
+      together: best[1] - best[0] + 1, togLo: sorted[best[0]], togHi: sorted[best[1]], u: u, perp: perp, e3: e3,
+      T: [u[0] * h, u[1] * h, u[2] * h], h: h, smax: SIDE * h};
+  });
+})();
+
+// ============================================================================ WebGL
+const glc = $('gl'), ovc = $('ov'), ctx = ovc.getContext('2d');
+const gl = glc.getContext('webgl', {antialias: false, alpha: false, powerPreference: 'high-performance'}) ||
+           glc.getContext('experimental-webgl');
+if (!gl){ $('nogl').style.display = 'flex'; return; }
+
+const VS = `
+attribute vec3 aP; attribute vec3 aCol; attribute float aMag; attribute float aSeed;
+attribute vec4 aA; attribute vec4 aB;
+uniform vec3 uCam, uR, uU, uF; uniform vec2 uProj;
+uniform float uA3, uB3, uT, uStag, uS, uZA, uZB, uTime, uTw, uMaxPt;
+uniform vec4 uXA, uXB, uRA, uRB;
+varying vec3 vCol; varying float vA; varying float vHalo;
+float rad(float m){ return 0.8 + 4.6 * exp(-0.36 * (m + 1.44)); }
+void place(float is3, vec4 lay, vec4 xf, vec4 rc, float zs, out vec2 ndc, out float r, out float a){
+  r = lay.z > 0.0 ? lay.z : rad(aMag) * zs;
+  a = lay.w;
+  if (is3 > 0.5){
+    vec3 rel = aP - uCam;
+    float w = dot(rel, uF);
+    vec2 c = vec2(dot(rel, uR) * uProj.x, dot(rel, uU) * uProj.y);
+    if (w > 1e-4){ ndc = c / w; float l = length(ndc); if (l > 4.0) ndc *= 4.0 / l; }
+    else { ndc = normalize(c + vec2(1e-6)) * 4.0; a = 0.0; }
+  } else {
+    ndc = lay.xy * xf.xy + xf.zw;
+    if (ndc.x < rc.x || ndc.x > rc.z || ndc.y < rc.y || ndc.y > rc.w) a = 0.0;
+  }
+}
+void main(){
+  vec2 pa, pb; float ra, rb, aa, ab;
+  place(uA3, aA, uXA, uRA, uZA, pa, ra, aa);
+  place(uB3, aB, uXB, uRB, uZB, pb, rb, ab);
+  float tt = clamp(uT * (1.0 + uStag) - uStag * aSeed, 0.0, 1.0);
+  float e = tt * tt * (3.0 - 2.0 * tt);
+  vec2 p = mix(pa, pb, e); float r = mix(ra, rb, e); float a = mix(aa, ab, e);
+  float bright = smoothstep(4.5, 0.0, aMag);
+  a *= 1.0 + uTw * 0.22 * bright * sin(uTime * (1.6 + aSeed * 3.0) + aSeed * 60.0);
+  vCol = aCol; vA = a; vHalo = 0.08 + 0.30 * bright;
+  gl_Position = a < 0.004 ? vec4(3.0, 3.0, 0.0, 1.0) : vec4(p, 0.0, 1.0);
+  gl_PointSize = min(r * 2.0 * ${K.toFixed(1)} * uS, uMaxPt);
+}`;
+const FS = `
+precision mediump float;
+varying vec3 vCol; varying float vA; varying float vHalo;
+void main(){
+  float d = length(gl_PointCoord - 0.5) * 2.0 * ${K.toFixed(1)};
+  float core = exp(-d * d * 1.5);
+  float I = (core + vHalo * exp(-d * 1.05)) * smoothstep(${K.toFixed(1)}, ${(K * 0.5).toFixed(1)}, d);
+  vec3 col = mix(vCol, vec3(1.0), core * vHalo);
+  float a = min(1.0, I * vA);
+  gl_FragColor = vec4(col * a, a * 0.80);
+}`;
+const BVS = `attribute vec2 aQ; varying vec2 vQ; void main(){ vQ = aQ; gl_Position = vec4(aQ, 0.0, 1.0); }`;
+const BFS = `
+precision mediump float; varying vec2 vQ; uniform float uAsp;
+float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main(){
+  vec2 q = vec2(vQ.x * uAsp, vQ.y);
+  float a = exp(-dot(q - vec2(0.5, 0.35), q - vec2(0.5, 0.35)) * 0.55);
+  float b = exp(-dot(q + vec2(1.2, 0.7), q + vec2(1.2, 0.7)) * 0.9);
+  vec3 c = vec3(0.012, 0.018, 0.040) + vec3(0.030, 0.038, 0.085) * a + vec3(0.040, 0.020, 0.050) * b;
+  c += (h(gl_FragCoord.xy) - 0.5) / 255.0;
+  gl_FragColor = vec4(c, 1.0);
+}`;
+function prog(vs, fs){
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]){
+    const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p, sh);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+const P = prog(VS, FS), PB = prog(BVS, BFS);
+const U = {}; for (const n of ['uCam','uR','uU','uF','uProj','uA3','uB3','uT','uStag','uS','uZA','uZB','uTime','uTw','uMaxPt','uXA','uXB','uRA','uRB'])
+  U[n] = gl.getUniformLocation(P, n);
+const A = {}; for (const n of ['aP','aCol','aMag','aSeed','aA','aB']) A[n] = gl.getAttribLocation(P, n);
+const MAXPT = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
+
+const stat = new Float32Array(N * 8);
+for (let i = 0; i < N; i++){ const k = i * 8;
+  stat[k] = PX[i]; stat[k + 1] = PY[i]; stat[k + 2] = PZ[i];
+  stat[k + 3] = COL[i * 3]; stat[k + 4] = COL[i * 3 + 1]; stat[k + 5] = COL[i * 3 + 2];
+  stat[k + 6] = msize[i]; stat[k + 7] = seed[i]; }
+const bStat = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bStat); gl.bufferData(gl.ARRAY_BUFFER, stat, gl.STATIC_DRAW);
+const bA = gl.createBuffer(), bB = gl.createBuffer();
+const bQuad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bQuad);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const aQ = gl.getAttribLocation(PB, 'aQ'), uAsp = gl.getUniformLocation(PB, 'uAsp');
+
+// ============================================================================ layouts: x, y, radius (0 = from magnitude), alpha
+const rad = m => 0.8 + 4.6 * Math.exp(-0.36 * (m + 1.44));
+const L = {};
+function build(name, three, f){
+  const buf = new Float32Array(N * 4), o = [0, 0, 0, 0];
+  for (let i = 0; i < N; i++){ o[0] = o[1] = o[2] = o[3] = 0; f(i, o); buf.set(o, i * 4); }
+  L[name] = {name: name, three: three, buf: buf, xf: [1, 1, 0, 0], rect: [-9, -9, 9, 9], zs: 1};
+}
+const skyAlpha = m => clamp(1.15 - 0.08 * m, 0.5, 1);
+build('sky', true, (i, o) => { o[3] = i < NEYE ? skyAlpha(mag[i]) : 0; });
+build('space', true, (i, o) => { o[3] = i === SUN || !known[i] ? 0 : i < NEYE ? skyAlpha(mag[i]) * 0.85 : 0.07; });
+build('hr', false, (i, o) => { if (!(known[i] || i === SUN) || isNaN(ci[i])) return;
+  o[0] = ci[i]; o[1] = absm[i]; o[3] = i < NEYE || i === SUN ? 0.85 : 0.17; });
+build('near', false, (i, o) => { if (!known[i]) return;
+  o[0] = log10(dpc[i] * LY); o[1] = mag[i]; o[3] = i < NEYE ? 0.85 : 0.12; });
+build('who', false, () => {});
+L.sky.zs = 1.3; L.space.zs = 1.15;      // the sky is mostly empty, so its dots can be a little larger
+const inWho = new Uint8Array(N);          // 1 = left panel (nearby), 2 = right panel (visible to the eye, not nearby)
+for (const i of S.near) inWho[i] = 1;
+for (let i = 0; i < NEYE; i++) if (!inWho[i]) inWho[i] = 2;
+let WHO = null;
+
+// ============================================================================ size, plot area, charts
+let W = 0, H = 0, DPR = 1, SS = 1, plot = {l: 0, t: 0, w: 1, h: 1}, COMPACT = false, HEAD = 104, FOOT = 50, started = false;
+const CH = {
+  hr:   {d0: {x0: -0.55, x1: 2.45, y0: -10.6, y1: 17.6}},
+  near: {d0: {x0: log10(3.4), x1: log10(4200), y0: -2.6, y1: 16.6}}
+};
+for (const k in CH){ CH[k].d = Object.assign({}, CH[k].d0); CH[k].g = Object.assign({}, CH[k].d0); }
+
+function resize(){
+  W = window.innerWidth; H = window.innerHeight; DPR = Math.min(window.devicePixelRatio || 1, 2);
+  SS = clamp(Math.sqrt(Math.min(W / 1100, H / 540)), 0.8, 1.45);
+  for (const c of [glc, ovc]){ c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
+  const narrow = W < 760, was = COMPACT;
+  COMPACT = H < 430 && !narrow; document.body.classList.toggle('compact', COMPACT);
+  HEAD = COMPACT ? 50 : 104; FOOT = COMPACT ? 46 : 50;
+  plot = {l: narrow ? 52 : COMPACT ? 64 : 74, t: narrow ? 150 : COMPACT ? 56 : 114, w: 0, h: 0};
+  plot.w = W - plot.l - (narrow ? 20 : 96); plot.h = H - plot.t - (COMPACT ? 68 : 106);
+  if (was !== COMPACT && started) ui();
+  layoutWho();
+  if (cur === 'who') upload(bB, L.who); if (prev === 'who') upload(bA, L.who);
+  dirty = true;
+}
+
+// view 5: the columns. Positions are CSS pixels; rebuilt on every resize.
+function layoutWho(){
+  const buf = L.who.buf; buf.fill(0);
+  const top = (W < 760 ? 196 : COMPACT ? 108 : 162), bot = H - (COMPACT ? 72 : 124), Hc = Math.max(60, bot - top), gap = W < 760 ? 3 : 7, m = W < 760 ? 14 : 34;
+  const mid = W * (COMPACT ? 0.31 : 0.39);      // compact: the crowded right panel gets more of the width
+  const panels = [{id: 1, x0: m, x1: mid - 22, pmax: 11, by: S.nearByClass, total: S.near.length},
+                  {id: 2, x0: mid + 22, x1: W - m, pmax: 6, by: S.eyeByClass, total: S.eye}];
+  const members = [[], []];
+  for (let i = 0; i < N - 1; i++) if (inWho[i]) members[inWho[i] - 1].push(i);      // already brightest first
+  WHO = {top: top, bot: bot, panels: []};
+  panels.forEach((p, pi) => {
+    const cw = (p.x1 - p.x0 - 8 * gap) / 9, counts = new Array(9).fill(0);
+    for (const i of members[pi]) counts[Math.min(cls[i], 8)]++;
+    let pitch = p.pmax;
+    for (; pitch > 0.6; pitch -= 0.05){ const per = Math.max(1, Math.floor(cw / pitch));
+      if (Math.max.apply(null, counts.map(c => Math.ceil(c / per))) * pitch <= Hc) break; }
+    if (pitch < 4) pitch = Math.max(1, Math.floor(pitch * 4) / 4);      // quarter pixels: a pitch just off a whole pixel shows as blotches
+    const per = Math.max(1, Math.floor(cw / pitch)), off = (cw - per * pitch) / 2, r = Math.max(0.62, pitch * 0.36), seen = new Array(9).fill(0);
+    for (const i of members[pi]){ const c = Math.min(cls[i], 8), k = seen[c]++;
+      buf[i * 4] = p.x0 + c * (cw + gap) + off + (k % per + 0.5) * pitch;
+      buf[i * 4 + 1] = bot - (Math.floor(k / per) + 0.5) * pitch;
+      buf[i * 4 + 2] = r / SS; buf[i * 4 + 3] = pi === 0 ? 1 : 0.9; }
+    WHO.panels.push({x0: p.x0, x1: p.x1, cw: cw, gap: gap, pitch: pitch, r: r, per: per, counts: counts, by: p.by, total: p.total});
+  });
+  L.who.xf = [2 / W, -2 / H, -1, 1];
+}
+function chartXf(name){
+  const d = CH[name].d, Lq = L[name];
+  const sx = plot.w / (d.x1 - d.x0), sy = plot.h / (d.y1 - d.y0);
+  Lq.xf = [sx * 2 / W, -sy * 2 / H, (plot.l - d.x0 * sx) * 2 / W - 1, 1 - (plot.t - d.y0 * sy) * 2 / H];
+  Lq.rect = [plot.l * 2 / W - 1, 1 - (plot.t + plot.h) * 2 / H, (plot.l + plot.w) * 2 / W - 1, 1 - plot.t * 2 / H];
+  Lq.zs = clamp(Math.pow((CH[name].d0.x1 - CH[name].d0.x0) / (d.x1 - d.x0), 0.4), 0.9, 3.2);
+}
+const sxOf = (name, x) => plot.l + (x - CH[name].d.x0) / (CH[name].d.x1 - CH[name].d.x0) * plot.w;
+const syOf = (name, y) => plot.t + (y - CH[name].d.y0) / (CH[name].d.y1 - CH[name].d.y0) * plot.h;
+
+// ============================================================================ camera
+const cam = {pos: [0, 0, 0], f: [1, 0, 0], up: [0, 0, 1], r: [0, -1, 0], u: [0, 0, 1], fov: FOV_SKY, px: 1, py: 1};
+const sky = {yaw: 0, pit: 0, fov: FOV_SKY};
+const orb = {T: [0, 0, 0], az: 0, el: 0, R: 1};
+let fig = Math.max(0, S.figs.findIndex(f => f.key === (Q.get('fig') || 'orion')));
+let side = 0;                                  // 0 = at Earth, 1 = fully to the side
+const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const dirOf = (yaw, pit) => [Math.cos(pit) * Math.cos(yaw), Math.cos(pit) * Math.sin(yaw), Math.sin(pit)];
+const spaceFov = () => 2 * Math.atan(Math.tan(FOV_SPACE / 2 * Math.PI / 180) / (W / H)) * 180 / Math.PI;
+function camBasis(){
+  const f = cam.f, p = cam.up; let r = [f[1] * p[2] - f[2] * p[1], f[2] * p[0] - f[0] * p[2], f[0] * p[1] - f[1] * p[0]]; const l = Math.hypot(r[0], r[1], r[2]);
+  r = l < 1e-6 ? cam.r : [r[0] / l, r[1] / l, r[2] / l];
+  cam.r = r; cam.u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  const t = 1 / Math.tan(cam.fov / 2 * Math.PI / 180); cam.px = t / (W / H); cam.py = t;
+}
+function camSky(){ cam.pos = [0, 0, 0]; cam.f = dirOf(sky.yaw, sky.pit); cam.up = [0, 0, 1]; cam.fov = sky.fov; }
+function camOrbit(){
+  const F = S.figs[fig], ca = Math.cos(orb.el) * Math.cos(orb.az), sa = Math.cos(orb.el) * Math.sin(orb.az), se = Math.sin(orb.el);
+  const o = [0, 1, 2].map(j => ca * F.u[j] + sa * F.perp[j] + se * F.e3[j]);
+  cam.up = F.e3.slice();
+  cam.pos = [orb.T[0] + o[0] * orb.R, orb.T[1] + o[1] * orb.R, orb.T[2] + o[2] * orb.R];
+  cam.f = [-o[0], -o[1], -o[2]]; cam.fov = spaceFov();
+}
+function setSide(s){                           // put the camera on the sideways path of the current figure
+  side = clamp(s, 0, 1); const F = S.figs[fig], k = side * F.smax;
+  const p = [F.perp[0] * k, F.perp[1] * k, F.perp[2] * k], o = [p[0] - F.T[0], p[1] - F.T[1], p[2] - F.T[2]];
+  orb.T = F.T.slice(); orb.R = Math.hypot(o[0], o[1], o[2]);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  orb.az = Math.atan2(dot(o, F.perp), dot(o, F.u)); orb.el = Math.asin(clamp(dot(o, F.e3) / orb.R, -1, 1));
+  camOrbit(); $('slide').value = side; sideOut();
+}
+function sideOut(){ const d = Math.hypot(cam.pos[0], cam.pos[1], cam.pos[2]) * LY;
+  $('sideOut').textContent = COMPACT ? fmt(d) + ' ly' : d < 0.5 ? 'the camera is at Earth' : fmt(d) + ' light-years from Earth'; }
+function lookAtFig(){ const u = S.figs[fig].u; sky.yaw = Math.atan2(u[1], u[0]); sky.pit = Math.asin(u[2]); }
+function slerp(a, b, t){ const d = clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1), w = Math.acos(d);
+  if (w < 1e-4) return b.slice(); const s = Math.sin(w), ka = Math.sin((1 - t) * w) / s, kb = Math.sin(t * w) / s;
+  return [a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb]; }
+
+// ============================================================================ state and animation
+let cur = 'sky', prev = 'sky', T = 1, tDur = MOVE, tStart = 0, stag = 0, frozenT = null;
+let tweens = [], dirty = true, hover = -1, pinned = -1, lastTime = 0;
+const now = () => performance.now();
+function tween(dur, fn, done){ if (STILL || dur <= 0){ fn(1); if (done) done(); return; }
+  tweens.push({t0: now(), dur: dur, fn: fn, done: done}); }
+function finish(){ const ts = tweens; tweens = []; for (const t of ts){ t.fn(1); } for (const t of ts){ if (t.done) t.done(); } T = 1; }
+function upload(b, lay){ gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, lay.buf, gl.DYNAMIC_DRAW); }
+const is3 = v => v === 'sky' || v === 'space';
+
+function go(v, instant){
+  if (v === cur || VIEWS.indexOf(v) < 0) return;
+  finish();
+  prev = cur; cur = v; hover = -1;
+  upload(bA, L[prev]); upload(bB, L[cur]);
+  const both3 = is3(prev) && is3(cur);
+  T = (instant || STILL) ? 1 : 0; tStart = now(); tDur = both3 ? FADE : MOVE; stag = both3 ? 0 : STAG;
+  if (prev === 'sky' && cur === 'space') stepSideways(instant);
+  else if (prev === 'space' && cur === 'sky') stepHome(instant);
+  else if (cur === 'sky'){ camSky(); }
+  else if (cur === 'space'){ setSide(1); }
+  ui(); dirty = true; kick();
+}
+function stepSideways(instant){
+  const F = S.figs[fig], f0 = cam.f.slice(), fov0 = cam.fov, fov1 = spaceFov();
+  const ang = Math.acos(clamp(f0[0] * F.u[0] + f0[1] * F.u[1] + f0[2] * F.u[2], -1, 1));
+  const turn = ang < 0.02 ? 0 : 500 + 900 * Math.min(1, ang);
+  const move = () => tween(STEP, e => { const k = ease(e); cam.fov = fov0 + (fov1 - fov0) * Math.min(1, k * 3); setSide(k); cam.fov = fov0 + (fov1 - fov0) * Math.min(1, k * 3); });
+  if (instant || STILL){ setSide(1); return; }
+  tween(turn, e => { cam.pos = [0, 0, 0]; cam.f = norm(slerp(f0, F.u, ease(e))); const g = cam.f; sky.yaw = Math.atan2(g[1], g[0]); sky.pit = Math.asin(clamp(g[2], -1, 1)); }, move);
+}
+function stepHome(instant){
+  const F = S.figs[fig], p0 = cam.pos.slice(), f0 = cam.f.slice(), fov0 = cam.fov;
+  lookAtFig(); sky.fov = FOV_SKY;
+  tween(instant ? 0 : 2600, e => { const k = ease(e);
+    cam.pos = [p0[0] * (1 - k), p0[1] * (1 - k), p0[2] * (1 - k)];
+    cam.f = norm(slerp(f0, F.u, k)); cam.fov = fov0 + (FOV_SKY - fov0) * k; sideOut(); }, () => { camSky(); side = 0; });
+}
+function setFig(k){
+  if (k === fig) return; finish(); fig = k;
+  const F = S.figs[fig];
+  if (cur === 'sky'){ const f0 = cam.f.slice(); lookAtFig();
+    tween(1400, e => { const f = norm(slerp(f0, F.u, ease(e))); sky.yaw = Math.atan2(f[1], f[0]); sky.pit = Math.asin(clamp(f[2], -1, 1)); camSky(); }); }
+  else if (cur === 'space'){ const p0 = cam.pos.slice(), f0 = cam.f.slice(), u0 = cam.up.slice();
+    tween(1300, e => { const k = ease(e); cam.pos = [p0[0] * (1 - k), p0[1] * (1 - k), p0[2] * (1 - k)]; cam.f = norm(slerp(f0, F.u, k)); cam.up = norm(slerp(u0, F.e3, k)); },
+      () => tween(STEP * 0.7, e => setSide(ease(e)))); lookAtFig(); }
+  else lookAtFig();
+  ui(); kick();
+}
+
+// ---- where a star is on the screen, mirroring the vertex shader --------------------------------
+const oA = {x: 0, y: 0, r: 0, a: 0}, oB = {x: 0, y: 0, r: 0, a: 0}, oP = {x: 0, y: 0, r: 0, a: 0};
+function place(i, Lq, o){
+  const b = Lq.buf, k = i * 4; let a = b[k + 3], nx, ny;
+  const r = b[k + 2] > 0 ? b[k + 2] : rad(msize[i]) * Lq.zs;
+  if (Lq.three){
+    const x = PX[i] - cam.pos[0], y = PY[i] - cam.pos[1], z = PZ[i] - cam.pos[2];
+    const w = x * cam.f[0] + y * cam.f[1] + z * cam.f[2];
+    let cx = (x * cam.r[0] + y * cam.r[1] + z * cam.r[2]) * cam.px, cy = (x * cam.u[0] + y * cam.u[1] + z * cam.u[2]) * cam.py;
+    if (w > 1e-4){ nx = cx / w; ny = cy / w; const l = Math.hypot(nx, ny); if (l > 4){ nx *= 4 / l; ny *= 4 / l; } }
+    else { const l = Math.hypot(cx, cy) || 1; nx = cx / l * 4; ny = cy / l * 4; a = 0; }
+  } else {
+    nx = b[k] * Lq.xf[0] + Lq.xf[2]; ny = b[k + 1] * Lq.xf[1] + Lq.xf[3];
+    if (nx < Lq.rect[0] || nx > Lq.rect[2] || ny < Lq.rect[1] || ny > Lq.rect[3]) a = 0;
+  }
+  o.x = (nx + 1) / 2 * W; o.y = (1 - ny) / 2 * H; o.r = r * SS; o.a = a; return o;
+}
+function proj(i){
+  if (T >= 1) return place(i, L[cur], oP);
+  place(i, L[prev], oA); place(i, L[cur], oB);
+  const e = ease(clamp(T * (1 + stag) - stag * seed[i], 0, 1));
+  oP.x = oA.x + (oB.x - oA.x) * e; oP.y = oA.y + (oB.y - oA.y) * e; oP.r = oA.r + (oB.r - oA.r) * e; oP.a = oA.a + (oB.a - oA.a) * e;
+  return oP;
+}
+function proj3(x, y, z){
+  x -= cam.pos[0]; y -= cam.pos[1]; z -= cam.pos[2];
+  const w = x * cam.f[0] + y * cam.f[1] + z * cam.f[2]; if (w < 1e-4) return null;
+  return {x: ((x * cam.r[0] + y * cam.r[1] + z * cam.r[2]) * cam.px / w + 1) / 2 * W,
+          y: (1 - (x * cam.u[0] + y * cam.u[1] + z * cam.u[2]) * cam.py / w) / 2 * H};
+}
+// how much of view v is on screen (0..1), for fading its axes and labels in and out
+function weight(v){ const e = ease(clamp(T, 0, 1)); return v === cur ? (prev === cur ? 1 : e) : v === prev ? 1 - e : 0; }
+
+// ============================================================================ drawing
+function frameParams(){
+  camBasis();
+  for (const k in CH){ const c = CH[k]; let moving = false;
+    for (const q of ['x0', 'x1', 'y0', 'y1']){ const dlt = c.g[q] - c.d[q];
+      if (Math.abs(dlt) > 1e-5 * Math.abs(c.d0.x1 - c.d0.x0)){ c.d[q] += dlt * (STILL ? 1 : 0.22); moving = true; } else c.d[q] = c.g[q]; }
+    if (moving) dirty = true; chartXf(k); }
+}
+function render(t){
+  frameParams();
+  gl.viewport(0, 0, glc.width, glc.height);
+  gl.disable(gl.BLEND);
+  gl.useProgram(PB); gl.bindBuffer(gl.ARRAY_BUFFER, bQuad); gl.enableVertexAttribArray(aQ);
+  gl.vertexAttribPointer(aQ, 2, gl.FLOAT, false, 0, 0); gl.uniform1f(uAsp, W / H); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.useProgram(P); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bStat);
+  for (const [n, sz, off] of [['aP', 3, 0], ['aCol', 3, 12], ['aMag', 1, 24], ['aSeed', 1, 28]]){
+    gl.enableVertexAttribArray(A[n]); gl.vertexAttribPointer(A[n], sz, gl.FLOAT, false, 32, off); }
+  gl.bindBuffer(gl.ARRAY_BUFFER, bA); gl.enableVertexAttribArray(A.aA); gl.vertexAttribPointer(A.aA, 4, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bB); gl.enableVertexAttribArray(A.aB); gl.vertexAttribPointer(A.aB, 4, gl.FLOAT, false, 0, 0);
+  const La = L[prev], Lb = L[cur];
+  gl.uniform3fv(U.uCam, cam.pos); gl.uniform3fv(U.uR, cam.r); gl.uniform3fv(U.uU, cam.u); gl.uniform3fv(U.uF, cam.f);
+  gl.uniform2f(U.uProj, cam.px, cam.py);
+  gl.uniform1f(U.uA3, La.three ? 1 : 0); gl.uniform1f(U.uB3, Lb.three ? 1 : 0);
+  gl.uniform1f(U.uT, clamp(T, 0, 1)); gl.uniform1f(U.uStag, stag); gl.uniform1f(U.uS, SS * DPR);
+  gl.uniform1f(U.uZA, La.zs); gl.uniform1f(U.uZB, Lb.zs);
+  gl.uniform4fv(U.uXA, La.xf); gl.uniform4fv(U.uXB, Lb.xf); gl.uniform4fv(U.uRA, La.rect); gl.uniform4fv(U.uRB, Lb.rect);
+  gl.uniform1f(U.uTime, t / 1000); gl.uniform1f(U.uTw, STILL ? 0 : weight('sky')); gl.uniform1f(U.uMaxPt, MAXPT);
+  gl.drawArrays(gl.POINTS, 0, N);
+  overlay();
+  placeCard();
+}
+
+// ---- 2-D overlay -----------------------------------------------------------------------------
+const FONT = (px, wt) => (wt || 500) + ' ' + px + 'px "Space Grotesk", system-ui, sans-serif';
+let boxes = [];
+function free(x, y, w, h){ for (const b of boxes) if (x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1]) return false; return true; }
+// write a label next to (x, y), trying four sides, skipping it if every side is taken
+function label(txt, x, y, off, o){
+  o = o || {}; ctx.font = FONT(o.px || 13, o.wt || 500);
+  const w = ctx.measureText(txt).width, h = (o.px || 13) + 3;
+  const tries = [[x + off, y - h / 2], [x - off - w, y - h / 2], [x - w / 2, y - off - h], [x - w / 2, y + off], [x + off, y - h - 2], [x + off, y + 3]];
+  for (const [bx, by] of tries){
+    if (bx < (o.box ? o.box[0] : 4) || bx + w > (o.box ? o.box[2] : W - 4) || by < (o.box ? o.box[1] : 4) || by + h > (o.box ? o.box[3] : H - FOOT)) continue;
+    if (!o.force && !free(bx - 3, by - 1, w + 6, h + 2)) continue;
+    boxes.push([bx - 3, by - 1, w + 6, h + 2]);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    if (o.halo !== false){ ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(3,5,11,.88)'; ctx.lineJoin = 'round'; ctx.strokeText(txt, bx, by + 1); }
+    ctx.fillStyle = o.col || 'rgba(215,226,255,.9)'; ctx.fillText(txt, bx, by + 1);
+    return true;
+  }
+  return false;
+}
+function ring(x, y, r, col, lw){ ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.strokeStyle = col; ctx.lineWidth = lw || 1.5; ctx.stroke(); }
+
+const BRIGHT = []; for (let i = 0; i < NEYE && BRIGHT.length < 34; i++){ const r = NAMES.get(i); if (r && r[1]) BRIGHT.push(i); }
+const HR_MARKS = ['The Sun', 'Sirius', 'Betelgeuse', 'Rigel', 'Vega', 'Proxima Centauri', 'Sirius B', "Barnard's Star", 'Polaris', 'Deneb',
+  'Antares', 'Aldebaran', 'Arcturus', 'Canopus', 'Alnilam', 'Rigil Kentaurus', 'Procyon B', "Van Maanen's Star", 'Spica', 'Altair']
+  .map(n => BYNAME.get(n.toLowerCase())).filter(i => i !== undefined);
+const NEAR_MARKS = ['Sirius', 'Rigil Kentaurus', 'Proxima Centauri', "Barnard's Star", 'Vega', 'Betelgeuse', 'Rigel', 'Deneb', 'Canopus',
+  'Polaris', 'Arcturus', 'Alnilam', 'Sirius B', 'Altair', 'Antares'].map(n => BYNAME.get(n.toLowerCase())).filter(i => i !== undefined);
+const PROPER = []; for (const r of D.names) if (r[1] && r[0] !== SUN) PROPER.push(r[0]);
+
+function overlay(){
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H); boxes = [];
+  boxes.push([0, 0, COMPACT ? W - 200 : Math.min(W - 270, 800), HEAD]);                 // the heading
+  const w3 = weight('sky') + weight('space');
+  if (weight('hr') > 0.01) axesHR(weight('hr'));
+  if (weight('near') > 0.01) axesNear(weight('near'));
+  if (weight('who') > 0.01) drawWho(weight('who'));
+  if (w3 > 0.01) figures();
+  marks();
+}
+
+function figures(){
+  const both3 = is3(prev) && is3(cur);
+  // lines and labels leave quickly when the stars fly off to a chart, and come back late
+  const a = both3 || T >= 1 ? 1 : clamp(is3(cur) ? (T - 0.75) * 4 : 1 - T * 3.5, 0, 1);
+  if (a < 0.01) return;
+  const sp = both3 ? weight('space') : (cur === 'space' || prev === 'space') && !(cur === 'sky') ? 1 : 0;   // 0 = on the sky, 1 = out in space
+  const out = sp * Math.min(1, side * 5);
+  const s0 = proj3(0, 0, 0);
+  S.figs.forEach((F, fi) => {
+    const mine = fi === fig, af = a * (mine ? 1 : 1 - sp);
+    if (af < 0.01) return;
+    const pts = F.stars.map(i => { const p = proj(i); return {x: p.x, y: p.y, a: p.a, r: p.r}; });
+    if (mine && out > 0.01 && s0){                                  // lines of sight from the Sun
+      ctx.lineWidth = 1; ctx.setLineDash([2, 5]); ctx.strokeStyle = 'rgba(255,210,138,' + (0.36 * a * out) + ')';
+      ctx.beginPath(); for (const p of pts) if (p.a > 0){ ctx.moveTo(s0.x, s0.y); ctx.lineTo(p.x, p.y); } ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(160,190,255,' + (0.62 * af) + ')'; ctx.lineCap = 'round'; ctx.beginPath();
+    for (const [p, q] of F.lines){ const A1 = pts[p], B1 = pts[q]; if (A1.a <= 0 || B1.a <= 0) continue;
+      const dx = B1.x - A1.x, dy = B1.y - A1.y, l = Math.hypot(dx, dy); if (l > 4 * W) continue;
+      const ga = Math.min(l * 0.3, A1.r * 1.6 + 4), gb = Math.min(l * 0.3, B1.r * 1.6 + 4);   // leave a gap around each star
+      ctx.moveTo(A1.x + dx / l * ga, A1.y + dy / l * ga); ctx.lineTo(B1.x - dx / l * gb, B1.y - dy / l * gb); }
+    ctx.stroke();
+    const top2 = F.stars.slice().sort((x, y) => x - y).slice(0, 2);            // rows are sorted brightest first
+    if (mine) F.stars.forEach((i, k) => { const p = pts[k]; if (COMPACT && out <= 0.5 && top2.indexOf(i) < 0) return;           // names on the sky, names and distances out in space
+      if (p.a > 0 && p.x > 0 && p.x < W && p.y > 0 && p.y < H)
+        label(nameOf(i) + (out > 0.5 ? '  ' + fmt(dpc[i] * LY) + ' ly' : ''), p.x, p.y, p.r * 1.5 + 7, {col: 'rgba(238,242,255,' + (0.95 * af) + ')'}); });
+    let y0 = 1e9, cx = 0, n = 0; for (const p of pts) if (p.a > 0){ y0 = Math.min(y0, p.y); cx += p.x; n++; }
+    if (n === pts.length && sp < 0.5)
+      label(F.name.toUpperCase(), cx / n, y0 - 6, 14, {px: 13, wt: 700, col: 'rgba(160,190,255,' + (0.95 * af * (1 - sp)) + ')'});
+  });
+  if (out > 0.01 && s0){                                            // the Sun, where we are
+    ctx.globalAlpha = a * out; ctx.beginPath(); ctx.arc(s0.x, s0.y, 11, 0, 6.2832); ctx.fillStyle = 'rgba(3,5,11,.6)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(s0.x, s0.y, 3.5, 0, 6.2832); ctx.fillStyle = '#ffd28a'; ctx.fill();
+    ring(s0.x, s0.y, 9, 'rgba(255,210,138,.95)', 2);
+    label('the Sun: we are here', s0.x, s0.y, 13, {col: '#ffd28a', wt: 700}); ctx.globalAlpha = 1;
+  }
+  if (sp < 0.3 && a > 0.9) for (const i of BRIGHT){ if (S.figs[fig].stars.indexOf(i) >= 0) continue; const p = proj(i);
+    if (p.a > 0 && p.x > 10 && p.x < W - 10 && p.y > HEAD && p.y < H - (COMPACT ? 50 : 96)) label(nameOf(i), p.x, p.y, p.r * 1.4 + 6, {col: 'rgba(190,204,238,' + (0.74 * (1 - sp / 0.3)) + ')'}); }
+}
+function niceStep(span, n){ const raw = span / n, p = Math.pow(10, Math.floor(log10(raw))), m = raw / p;
+  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+function frameAxes(a){
+  ctx.globalAlpha = a; ctx.strokeStyle = 'rgba(150,172,230,.35)'; ctx.lineWidth = 1;
+  ctx.strokeRect(plot.l + .5, plot.t + .5, plot.w, plot.h);
+}
+const TICK = 'rgba(195,205,230,.92)', AXT = 'rgba(160,172,205,.95)';
+function vText(txt, x, y, col, alt, alt2){ for (const a of [alt, alt2]) if (a && ctx.measureText(txt).width > plot.h - 4) txt = a; ctx.save(); ctx.translate(x, y); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = col; ctx.fillText(txt, 0, 0); ctx.restore(); }
+function alongText(txt, x, y, ang, col, px){ ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.font = FONT(px || 14, 700);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(3,5,11,.55)'; ctx.lineJoin = 'round';
+  ctx.strokeText(txt, 0, 0); ctx.fillStyle = col; ctx.fillText(txt, 0, 0); ctx.restore(); }
+
+function axesHR(a){
+  const d = CH.hr.d, B = plot.t + plot.h, R = plot.l + plot.w;
+  frameAxes(a); ctx.font = FONT(13); ctx.fillStyle = TICK;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const xs = niceStep(d.x1 - d.x0, 6);
+  for (let v = Math.ceil(d.x0 / xs) * xs; v <= d.x1 + 1e-9; v += xs){ const x = sxOf('hr', v);
+    ctx.fillRect(x - .5, B, 1, 5); ctx.fillText((Math.abs(v) < 1e-9 ? 0 : v).toFixed(xs < 0.1 ? 2 : xs < 1 ? 1 : 0).replace('-', '−'), x, B + 7); }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  const ys = niceStep(d.y1 - d.y0, COMPACT ? 4 : 6);
+  for (let v = Math.ceil(d.y0 / ys) * ys; v <= d.y1 + 1e-9; v += ys){ const y = syOf('hr', v);
+    ctx.fillRect(plot.l - 5, y - .5, 5, 1); ctx.fillText((Math.abs(v) < 1e-9 ? 0 : v).toFixed(ys < 1 ? 1 : 0).replace('-', '−'), plot.l - 8, y); }
+  // right axis: the same thing in Suns
+  ctx.textAlign = 'left';
+  const kLo = (D.sun_absmag - d.y1) / 2.5, kHi = (D.sun_absmag - d.y0) / 2.5, ks = Math.max(1, Math.round((kHi - kLo) / (COMPACT ? 4 : 6)));
+  for (let k = Math.ceil(kLo / ks) * ks; k <= kHi + 1e-9; k += ks){ const y = syOf('hr', D.sun_absmag - 2.5 * k);
+    ctx.fillStyle = k === 0 ? '#ffd28a' : TICK; ctx.fillRect(R, y - .5, 5, 1);
+    ctx.fillText(k === 0 ? 'the Sun' : k > 0 ? fmt(Math.pow(10, k)) + '×' : '1/' + fmt(Math.pow(10, -k)), R + 8, y); }
+  ctx.fillStyle = AXT; ctx.font = FONT(13);
+  vText('absolute magnitude   ·   gives off more light →', plot.l - 50, plot.t + plot.h / 2, AXT, 'absolute magnitude  ·  more light →', 'more light →');
+  vText('light given off, compared with the Sun', R + 86, plot.t + plot.h / 2, AXT, 'light, compared with the Sun', 'in Suns');
+  ctx.textBaseline = 'top'; ctx.fillStyle = AXT;
+  const ay = COMPACT ? B - 20 : B + 26, ax = COMPACT ? 8 : 0;          // compact: the axis titles sit inside the plot
+  ctx.textAlign = 'left'; ctx.fillText('← hotter, bluer', plot.l + ax, ay);
+  ctx.textAlign = 'right'; ctx.fillText('cooler, redder →', R - ax, ay);
+  ctx.textAlign = 'center'; if (plot.w > 560) ctx.fillText(COMPACT ? 'colour index B−V' : 'colour index B−V (blue light compared with yellow)', plot.l + plot.w / 2, ay);
+  if (COMPACT){ boxes.push([plot.l, ay - 2, 130, 20]); boxes.push([R - 140, ay - 2, 140, 20]); boxes.push([plot.l + plot.w / 2 - 70, ay - 2, 140, 20]); }
+  // the regions, written where the stars are
+  ctx.save(); ctx.beginPath(); ctx.rect(plot.l, plot.t, plot.w, plot.h); ctx.clip();
+  const ang = Math.atan2(syOf('hr', 9.2) - syOf('hr', 3.9), sxOf('hr', 1.42) - sxOf('hr', 0.42));
+  alongText('main sequence', sxOf('hr', 0.62), syOf('hr', 9.0), ang, 'rgba(160,190,255,.85)');
+  alongText('giants', sxOf('hr', 1.30), syOf('hr', 3.3), 0, 'rgba(160,190,255,.85)');
+  alongText('supergiants', sxOf('hr', 0.75), syOf('hr', -8.3), 0, 'rgba(160,190,255,.85)');
+  alongText('white dwarfs', sxOf('hr', 0.02), syOf('hr', 16.4), 0, 'rgba(160,190,255,.85)');
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+function chartMarks(name, list, a){
+  if (T < 1) return; ctx.globalAlpha = a;
+  const zoomed = (CH[name].d0.x1 - CH[name].d0.x0) / (CH[name].d.x1 - CH[name].d.x0) > 2.2;
+  const seen = new Set(), box = [plot.l + 2, plot.t + 2, plot.l + plot.w - 2, plot.t + plot.h - 2];
+  for (const i of (COMPACT ? list.slice(0, 9) : list)){ const p = proj(i); if (p.a <= 0) continue; seen.add(i);
+    if (i === SUN) ring(p.x, p.y, p.r * 1.3 + 5, '#ffd28a', 1.6);
+    label(i === SUN ? 'the Sun' : nameOf(i), p.x, p.y, p.r * 1.3 + 7, {col: i === SUN ? '#ffd28a' : 'rgba(238,242,255,.95)', wt: i === SUN ? 700 : 500, box: box}); }
+  if (zoomed){ let n = 0; for (const i of PROPER){ if (seen.has(i)) continue; const p = proj(i); if (p.a <= 0) continue;
+    if (label(nameOf(i), p.x, p.y, p.r * 1.3 + 6, {col: 'rgba(205,216,245,.85)', box: box}) && ++n >= (COMPACT ? 10 : W < 1300 ? 22 : 40)) break; } }
+  ctx.globalAlpha = 1;
+}
+
+function axesNear(a){
+  const d = CH.near.d, B = plot.t + plot.h, R = plot.l + plot.w;
+  ctx.save(); ctx.beginPath(); ctx.rect(plot.l, plot.t, plot.w, plot.h); ctx.clip(); ctx.globalAlpha = a;
+  const yE = syOf('near', EYE), xM = sxOf('near', log10(S.maxLy));
+  // the corner the data does not cover
+  ctx.fillStyle = 'rgba(150,172,230,.07)'; ctx.fillRect(xM, yE, R - xM, B - yE);
+  ctx.strokeStyle = 'rgba(150,172,230,.25)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(xM, yE); ctx.lineTo(xM, B); ctx.stroke(); ctx.setLineDash([]);
+  ctx.font = FONT(13); ctx.fillStyle = 'rgba(160,172,205,.9)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (R - xM > 150){ ctx.fillText('not in this data:', (xM + R) / 2, (yE + B) / 2 - 9); ctx.fillText('far and faint stars', (xM + R) / 2, (yE + B) / 2 + 9); }
+  // what a star of a given output looks like from each distance
+  const exits = [];
+  for (const Lum of [1, 100, 10000]){
+    const M = D.sun_absmag - 2.5 * log10(Lum), mAt = x => M + 5 * log10(Math.pow(10, x) / LY / 10);
+    ctx.strokeStyle = Lum === 1 ? 'rgba(255,210,138,.8)' : 'rgba(255,210,138,.4)'; ctx.lineWidth = Lum === 1 ? 1.5 : 1;
+    ctx.beginPath(); ctx.moveTo(sxOf('near', d.x0), syOf('near', mAt(d.x0))); ctx.lineTo(sxOf('near', d.x1), syOf('near', mAt(d.x1))); ctx.stroke();
+    exits.push([Lum, syOf('near', mAt(d.x1))]);
+  }
+  // the limit of the eye
+  ctx.strokeStyle = 'rgba(238,242,255,.9)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(plot.l, yE); ctx.lineTo(R, yE); ctx.stroke();
+  ctx.font = FONT(13, 700); ctx.fillStyle = 'rgba(238,242,255,.95)'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.fillText('↑ the eye can see these', plot.l + 10, yE - 5);
+  ctx.textBaseline = 'top'; ctx.fillStyle = 'rgba(160,172,205,.95)'; ctx.fillText('↓ too faint to see without a telescope', plot.l + 10, yE + 6);
+  const xS = sxOf('near', log10(S.sunGoneLy));
+  ctx.beginPath(); ctx.arc(xS, yE, 4.5, 0, 6.2832); ctx.fillStyle = '#ffd28a'; ctx.fill();
+  ctx.restore(); ctx.globalAlpha = a;
+  frameAxes(a); ctx.font = FONT(13); ctx.fillStyle = TICK; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const dec = d.x1 - d.x0;
+  for (let k = Math.floor(d.x0); k <= d.x1; k++) for (const m of (dec > 2.2 ? [1, 3] : [1, 2, 5])){ const v = k + log10(m); if (v < d.x0 || v > d.x1) continue;
+    const x = sxOf('near', v); ctx.fillRect(x - .5, B, 1, 5); ctx.fillText(fmt(m * Math.pow(10, k), k < 0 ? -k : 0), x, B + 7); }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  const ys = niceStep(d.y1 - d.y0, COMPACT ? 4 : 6);
+  for (let v = Math.ceil(d.y0 / ys) * ys; v <= d.y1 + 1e-9; v += ys){ const y = syOf('near', v);
+    ctx.fillRect(plot.l - 5, y - .5, 5, 1); ctx.fillText((Math.abs(v) < 1e-9 ? 0 : v).toFixed(ys < 1 ? 1 : 0).replace('-', '−'), plot.l - 8, y); }
+  ctx.fillStyle = AXT;
+  vText('apparent magnitude   ·   looks brighter from Earth →', plot.l - 50, plot.t + plot.h / 2, AXT, 'magnitude from Earth  ·  brighter →', 'looks brighter →');
+  ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+  if (COMPACT){ ctx.textAlign = 'left'; ctx.fillText('distance from Earth in light-years →', plot.l + 8, B - 20); boxes.push([plot.l, B - 22, 250, 20]); }
+  else ctx.fillText('distance from Earth in light-years (each step is about three times farther)', plot.l + plot.w / 2, B + 26);
+  // the gold lines are named where they leave the plot
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffd28a';
+  for (const [Lum, y] of exits) if (y > plot.t + 6 && y < B - 6) ctx.fillText(Lum === 1 ? 'the Sun' : fmt(Lum) + '×', R + 8, y);
+  vText('gold lines: one star, seen from farther and farther away', R + 86, plot.t + plot.h / 2, AXT, 'gold lines: one star, moved farther away', 'gold: one star, moved away');
+  if (xS > plot.l + 240 && xS < R && yE > plot.t && yE < B - 60){
+    ctx.font = FONT(13, 700); ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillStyle = '#ffd28a';
+    const t1 = 'a star like the Sun', t2 = 'drops out of sight at ' + fmt(S.sunGoneLy) + ' light-years';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(3,5,11,.85)'; ctx.lineJoin = 'round';
+    ctx.strokeText(t1, xS - 12, yE + 28); ctx.strokeText(t2, xS - 12, yE + 45);
+    ctx.fillText(t1, xS - 12, yE + 28); ctx.fillText(t2, xS - 12, yE + 45);
+    boxes.push([xS - 12 - ctx.measureText(t2).width, yE + 26, ctx.measureText(t2).width + 22, 38]); boxes.push([plot.l, yE - 24, 290, 48]); }
+  ctx.globalAlpha = 1;
+}
+
+function drawWho(a){
+  if (!WHO) return; ctx.globalAlpha = a;
+  const letters = D.classes.slice(0, 7).concat(['white dwarfs', 'other']), short = D.classes.slice(0, 7).concat(['WD', '?']);
+  const titles = ['All ' + fmt(S.near.length) + ' known stars within ' + fmt(S.nearLy) + ' light-years',
+                  'All ' + fmt(S.eye) + ' stars the eye can see'];
+  WHO.panels.forEach((p, pi) => {
+    ctx.font = FONT(W < 760 ? 13 : COMPACT ? 14 : 16, 700); ctx.fillStyle = 'rgba(238,242,255,.96)'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillText(titles[pi], p.x0, WHO.top - 30);
+    ctx.strokeStyle = 'rgba(150,172,230,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x0, WHO.bot + 4.5); ctx.lineTo(p.x1, WHO.bot + 4.5); ctx.stroke();
+    for (let c = 0; c < 9; c++){ const x = p.x0 + c * (p.cw + p.gap) + p.cw / 2;
+      ctx.font = FONT(c < 7 ? 15 : 13, 700); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillStyle = c === 6 ? '#ffb48a' : 'rgba(215,226,255,.95)'; ctx.fillText(short[c], x, WHO.bot + 10);
+      const share = 100 * p.by[c] / p.total, rows = Math.ceil(p.counts[c] / p.per);
+      ctx.font = FONT(13, c === 6 ? 700 : 500); ctx.textBaseline = 'bottom';
+      ctx.fillStyle = c === 6 ? '#ffb48a' : 'rgba(195,205,230,.92)';
+      ctx.fillText(p.by[c] === 0 ? '0' : share < 0.05 ? '<0.1%' : share < 0.95 ? fmt(share, 1) + '%' : fmt(share) + '%', x, WHO.bot - rows * p.pitch - 5); }
+    ctx.font = FONT(13); ctx.fillStyle = AXT; ctx.textBaseline = 'top';
+    const xa = p.x0, xb = p.x0 + 7 * (p.cw + p.gap) - p.gap;
+    if (COMPACT){} else if (xb - xa > 300){ ctx.textAlign = 'left'; ctx.fillText('← hotter, bluer', xa, WHO.bot + 32); ctx.textAlign = 'right'; ctx.fillText('cooler, redder →', xb, WHO.bot + 32); }
+    else { ctx.textAlign = 'center'; ctx.fillText('hot → cool', (xa + xb) / 2, WHO.bot + 32); }
+  });
+  if (T >= 1){                                                      // ring the neighbours the eye can see
+    const p = WHO.panels[0];
+    for (const i of S.near) if (i < NEYE){ const q = place(i, L.who, oA); ring(q.x, q.y, Math.min(p.r + 2.2, p.pitch / 2 - 0.2), 'rgba(255,210,138,.95)', 1.3); }
+    ctx.font = FONT(13); ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#ffd28a';
+    const tx = p.x0 + 14, ty = WHO.top - 9; ring(p.x0 + 5, ty - 8, 4.5, 'rgba(255,210,138,.95)', 1.3);
+    ctx.fillText(COMPACT ? '= ' + fmt(S.nearEye) + ' visible' : '= one of the ' + fmt(S.nearEye) + ' the eye can see', tx, ty);
+    const p2 = WHO.panels[1]; ctx.fillStyle = AXT;
+    ctx.fillText(COMPACT ? 'WD = white dwarfs  ·  ? = no type' : 'WD = white dwarfs  ·  ? = unusual or no type  ·  the ' + fmt(S.nearEye) + ' ringed stars count here too', p2.x0, ty);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function marks(){
+  if (weight('hr') > 0.99) chartMarks('hr', HR_MARKS, 1);
+  if (weight('near') > 0.99) chartMarks('near', NEAR_MARKS, 1);
+  for (const i of [pinned, hover]){ if (i < 0) continue; const p = proj(i);
+    if (p.a <= 0.01 && T >= 1) continue;
+    ring(p.x, p.y, p.r * 1.4 + 6, i === pinned ? '#ffd28a' : 'rgba(238,242,255,.85)', i === pinned ? 2 : 1.3);
+  }
+}
+
+// ============================================================================ the card
+function lumSay(i){ const l = lumOf(i);
+  if (i === SUN) return 'This is our star. Everything else here is measured against it.';
+  if (l >= 1.05) return 'Gives off <b>' + (l >= 100 ? fmt(+l.toPrecision(3)) : l.toPrecision(2)) + ' times</b> the Sun’s light';
+  if (l > 0.95) return 'Gives off about as much light as the Sun';
+  return 'Gives off <b>1/' + fmt(+(1 / l).toPrecision(2)) + '</b> of the Sun’s light'; }
+function cardHTML(i){
+  const r = NAMES.get(i) || [i, '', '', ''], alt = [];
+  const nm = nameOf(i);
+  for (const x of [r[2], hip[i] ? 'HIP ' + hip[i] : '', hd[i] ? 'HD ' + hd[i] : '', r[3]]) if (x && x !== nm) alt.push(x);
+  const row = (a, b) => '<tr><td>' + a + '</td><td>' + b + '</td></tr>';
+  const m = v => fmt(v, 2).replace('-', '−');
+  let h = '<h3><u style="background:' + css(i) + ';box-shadow:0 0 8px ' + css(i) + '"></u>' + nm + '</h3><div class="alt">' + (alt.join(' · ') || ' ') + '</div><table>';
+  if (i !== SUN) h += row('Constellation', CONS[D.cons[con[i]]] || D.cons[con[i]]);
+  h += row('Distance', i === SUN ? 'right here' : known[i] ? fmt(dpc[i] * LY, dpc[i] * LY < 100 ? 1 : 0) + ' light-years' : 'not measured');
+  h += row('From Earth', 'magnitude ' + m(mag[i]) + (i === SUN ? '' : mag[i] <= EYE ? ', visible to the eye' : ', too faint for the eye'));
+  if (known[i] || i === SUN) h += row('True output', 'absolute magnitude ' + m(absm[i]));
+  h += row('Spectral type', (D.spects[sp[i]] || '—') + (COMPACT ? '' : '<br><span style="color:var(--muted)">' + CLASS_SAY[cls[i]] + '</span>'));
+  if (COMPACT) h += row('', '<span style="color:var(--muted)">' + CLASS_SAY[cls[i]] + '</span>');
+  h += '</table>';
+  if (known[i] || i === SUN) h += '<div class="lum">' + lumSay(i) + '</div>';
+  return h;
+}
+let cardFor = -1;
+function placeCard(){
+  const el = $('card'), i = hover >= 0 ? hover : pinned;
+  if (i < 0 || T < 1){ el.classList.remove('on'); cardFor = -1; return; }
+  if (cardFor !== i){ el.innerHTML = cardHTML(i); cardFor = i; }
+  const p = proj(i), vis = p.a > 0.01 && p.x > -20 && p.x < W + 20 && p.y > -20 && p.y < H + 20;
+  const cw = el.offsetWidth, chh = el.offsetHeight, off = p.r * 1.4 + 16;
+  let x, y;
+  if (vis){ x = p.x + off; if (x + cw > W - 8) x = p.x - off - cw; y = clamp(p.y - chh / 2, 8, H - chh - 8); if (x < 8) x = 8; }
+  else { x = W - cw - 18; y = COMPACT ? 46 : 80; }
+  el.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)'; el.classList.add('on');
+}
+
+// ============================================================================ picking
+function pick(mx, my){
+  if (T < 1) return -1; const Lq = L[cur]; let best = -1, bs = 1e9;
+  for (let i = 0; i < N; i++){ if (Lq.buf[i * 4 + 3] <= 0.01) continue;
+    const p = place(i, Lq, oA); if (p.a <= 0.01) continue;
+    const dx = p.x - mx, dy = p.y - my; if (dx > 16 || dx < -16 || dy > 16 || dy < -16) continue;
+    const dd = Math.hypot(dx, dy), reach = Math.max(7, p.r * 2 + 4); if (dd > reach) continue;
+    const s = Math.max(0, dd - p.r * 1.2); if (s < bs){ bs = s; best = i; } }   // inside a bright star's disc, the bright star wins
+  return best;
+}
+
+// ============================================================================ pointer, wheel, keys
+const ptr = new Map(); let down = null, pinch = 0, hoverXY = null;
+function zoomChart(name, mx, my, k){
+  const c = CH[name], g = c.g, d0 = c.d0, fx = clamp((mx - plot.l) / plot.w, 0, 1), fy = clamp((my - plot.t) / plot.h, 0, 1);
+  let sx = (g.x1 - g.x0) * k, sy = (g.y1 - g.y0) * k; const X = g.x0 + fx * (g.x1 - g.x0), Y = g.y0 + fy * (g.y1 - g.y0);
+  const lim = clamp(sx / (d0.x1 - d0.x0), 1 / 400, 1.0) / (sx / (d0.x1 - d0.x0)); sx *= lim; sy *= lim;
+  g.x0 = X - fx * sx; g.x1 = g.x0 + sx; g.y0 = Y - fy * sy; g.y1 = g.y0 + sy; bound(c);
+}
+function bound(c){ const g = c.g, d0 = c.d0; for (const [a, b] of [['x0', 'x1'], ['y0', 'y1']]){
+  const s = g[b] - g[a]; if (g[a] < d0[a]){ g[a] = d0[a]; g[b] = g[a] + s; } if (g[b] > d0[b]){ g[b] = d0[b]; g[a] = g[b] - s; } } }
+function zoomBy(mx, my, k){
+  if (cur === 'hr' || cur === 'near') zoomChart(cur, mx, my, k);
+  else if (cur === 'sky'){ sky.fov = clamp(sky.fov * k, 8, 75); camSky(); }
+  else if (cur === 'space'){ orb.R = clamp(orb.R * k, 3, 4000); camOrbit(); sideOut(); }
+  dirty = true; kick();
+}
+function flyTo(i){
+  if ((cur === 'hr' || cur === 'near') && L[cur].buf[i * 4 + 3] > 0){ const c = CH[cur], d0 = c.d0, zx = cur === 'hr' ? 3.2 : 2.6;
+    const sx = (d0.x1 - d0.x0) / zx, sy = (d0.y1 - d0.y0) / zx, x = L[cur].buf[i * 4], y = L[cur].buf[i * 4 + 1];
+    c.g = {x0: x - sx / 2, x1: x + sx / 2, y0: y - sy / 2, y1: y + sy / 2}; bound(c);
+  } else if (cur === 'sky' && i < NEYE){ const f0 = cam.f.slice(), f1 = norm([PX[i], PY[i], PZ[i]]);
+    finish(); tween(1300, e => { const f = norm(slerp(f0, f1, ease(e))); sky.yaw = Math.atan2(f[1], f[0]); sky.pit = Math.asin(clamp(f[2], -1, 1)); camSky(); }); }
+  dirty = true; kick();
+}
+function select(i, fly){ pinned = i; hover = -1; if (i < 0) $('q').value = ''; if (i >= 0 && fly) flyTo(i); dirty = true; kick(); }
+
+ovc.addEventListener('pointerdown', e => {
+  ovc.setPointerCapture(e.pointerId); ptr.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if (document.activeElement === $('q')) $('q').blur();
+  if (ptr.size === 1) down = {x: e.clientX, y: e.clientY, t: now(), moved: false};
+  if (ptr.size === 2){ const [a, b] = [...ptr.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); if (down) down.moved = true; }
+  if (tweens.length && is3(cur) && T >= 1) finish();
+  ovc.classList.add('grabbing');
+});
+ovc.addEventListener('pointermove', e => {
+  const p = ptr.get(e.pointerId);
+  if (!p){ if (e.pointerType === 'mouse'){ hoverXY = {x: e.clientX, y: e.clientY}; dirty = true; kick(); } return; }
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (ptr.size === 2){ const [a, b] = [...ptr.values()], dd = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinch > 0 && dd > 0) zoomBy((a.x + b.x) / 2, (a.y + b.y) / 2, pinch / dd); pinch = dd; return; }
+  if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) down.moved = true;
+  if (!down || !down.moved || T < 1) return;
+  hover = -1;
+  if (cur === 'sky'){ const k = sky.fov * Math.PI / 180 / H; sky.yaw += dx * k / Math.max(0.25, Math.cos(sky.pit)); sky.pit = clamp(sky.pit + dy * k, -1.5, 1.5); camSky(); }
+  else if (cur === 'space'){ orb.az -= dx * 0.006; orb.el = clamp(orb.el + dy * 0.006, -1.45, 1.45); camOrbit(); sideOut(); }
+  else if (cur === 'hr' || cur === 'near'){ const c = CH[cur], kx = (c.d.x1 - c.d.x0) / plot.w, ky = (c.d.y1 - c.d.y0) / plot.h;
+    for (const o of [c.g, c.d]){ o.x0 -= dx * kx; o.x1 -= dx * kx; o.y0 -= dy * ky; o.y1 -= dy * ky; } bound(c); c.d = Object.assign({}, c.g); }
+  dirty = true; kick();
+});
+function up(e){
+  if (!ptr.has(e.pointerId)) return; ptr.delete(e.pointerId); pinch = 0;
+  if (ptr.size === 0){ ovc.classList.remove('grabbing');
+    if (down && !down.moved && now() - down.t < 600){ const i = pick(e.clientX, e.clientY); select(i === pinned ? -1 : i, false); }
+    down = null; }
+}
+ovc.addEventListener('pointerup', up); ovc.addEventListener('pointercancel', up);
+ovc.addEventListener('pointerleave', () => { hoverXY = null; if (hover >= 0){ hover = -1; dirty = true; kick(); } });
+ovc.addEventListener('wheel', e => { e.preventDefault(); if (T < 1) return; zoomBy(e.clientX, e.clientY, Math.exp(clamp(e.deltaY, -120, 120) * 0.0022)); }, {passive: false});
+ovc.addEventListener('dblclick', e => { if (cur === 'hr' || cur === 'near'){ CH[cur].g = Object.assign({}, CH[cur].d0); }
+  else if (cur === 'sky'){ sky.fov = FOV_SKY; camSky(); } else if (cur === 'space'){ setSide(1); } dirty = true; kick(); });
+window.addEventListener('keydown', e => {
+  if (e.target === $('q')){ return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key, at = VIEWS.indexOf(cur);
+  if (k >= '1' && k <= '5') go(VIEWS[+k - 1]);
+  else if (k === 'ArrowRight' || k === 'PageDown'){ if (at < VIEWS.length - 1) go(VIEWS[at + 1]); }
+  else if (k === 'ArrowLeft' || k === 'PageUp' || k === 'Backspace'){ if (at > 0) go(VIEWS[at - 1]); }
+  else if (k === 'r' || k === 'R'){ if (cur === 'space'){ finish(); setSide(0); tween(STEP, e2 => setSide(ease(e2))); kick(); } }
+  else if (k === 'Escape'){ select(-1); }
+  else if (k === '/'){ $('q').focus(); }
+  else return;
+  e.preventDefault();
+});
+
+// ============================================================================ search
+const GREEK = {'α':'alpha','β':'beta','γ':'gamma','δ':'delta','ε':'epsilon','ζ':'zeta','η':'eta','θ':'theta',
+  'ι':'iota','κ':'kappa','λ':'lambda','μ':'mu','ν':'nu','ξ':'xi','ο':'omicron','π':'pi','ρ':'rho',
+  'σ':'sigma','τ':'tau','υ':'upsilon','φ':'phi','χ':'chi','ψ':'psi','ω':'omega'};
+const SUPS = {'¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9'};
+const INDEX = D.names.map(r => { const bf = r[2], g = bf && GREEK[bf[0]];
+  const ascii = g ? g + bf.slice(1).replace(/[¹²³⁴-⁹]/g, c => SUPS[c]) : '';
+  const cn = (CONS[D.cons[con[r[0]]]] || '').toLowerCase();
+  return {i: r[0], key: [r[1], bf, ascii, g ? g + ' ' + cn : '', r[3]].join('|').toLowerCase(), p: r[1].toLowerCase()}; })
+  .sort((a, b) => a.i - b.i);
+let hits = [], hitAt = 0;
+function search(q){
+  q = q.trim().toLowerCase().replace(/\s+/g, ' '); hits = []; if (!q) return showHits();
+  const cat = /^(hip|hd)\s*(\d+)$/.exec(q);
+  if (cat){ const arr = cat[1] === 'hip' ? hip : hd, n = +cat[2]; for (let i = 0; i < N; i++) if (arr[i] === n){ hits.push(i); break; } }
+  else { const a = [], b = [], c = [];
+    for (const r of INDEX){ if (r.p && r.p.startsWith(q)) a.push(r.i); else if (r.key.split('|').some(s => s.startsWith(q))) b.push(r.i); else if (q.length > 2 && r.key.includes(q)) c.push(r.i);
+      if (a.length >= 7) break; }
+    hits = a.concat(b, c).slice(0, 7); }
+  hitAt = 0; showHits();
+}
+function showHits(){ const el = $('hits'); el.style.display = hits.length ? 'block' : 'none';
+  el.innerHTML = hits.map((i, k) => { const r = NAMES.get(i) || []; const extra = i === SUN ? '' : (r[1] && r[2] ? r[2] : D.cons[con[i]]);
+    return '<div data-i="' + i + '" class="' + (k === hitAt ? 'on' : '') + '">' + nameOf(i) + '<span>' + extra + '</span></div>'; }).join(''); }
+function choose(i){ $('q').value = nameOf(i); hits = []; showHits(); $('q').blur(); select(i, true); }
+$('q').addEventListener('input', e => search(e.target.value));
+$('q').addEventListener('keydown', e => {
+  if (e.key === 'Enter'){ if (hits.length) choose(hits[hitAt]); }
+  else if (e.key === 'ArrowDown'){ hitAt = Math.min(hits.length - 1, hitAt + 1); showHits(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp'){ hitAt = Math.max(0, hitAt - 1); showHits(); e.preventDefault(); }
+  else if (e.key === 'Escape'){ e.target.value = ''; hits = []; showHits(); e.target.blur(); }
+  e.stopPropagation();
+});
+$('q').addEventListener('blur', () => setTimeout(() => { hits = []; showHits(); }, 150));
+$('hits').addEventListener('pointerdown', e => { const d = e.target.closest('[data-i]'); if (d){ e.preventDefault(); choose(+d.dataset.i); } });
+
+// ============================================================================ words and buttons
+const NAV = [['The sky'], ['Sideways'], ['Colour and light'], ['Near or bright?'], ['Who we see']];
+$('nav').innerHTML = NAV.map((n, k) => '<button title="' + n[0] + '" data-v="' + VIEWS[k] + '"><i>' + (k + 1) + '</i><span>' + n[0] + '</span></button>').join('');
+$('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.v); });
+$('chips').innerHTML = S.figs.map((f, k) => '<button data-k="' + k + '">' + f.name + '</button>').join('');
+$('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setFig(+b.dataset.k); });
+$('slide').addEventListener('input', e => { finish(); setSide(+e.target.value); dirty = true; kick(); });
+$('credit').textContent = 'HYG v4.4 · CC BY-SA 4.0';
+function ui(){
+  const F = S.figs[fig], k = VIEWS.indexOf(cur), pct = x => fmt(100 * x) + '%', fname = F.name.replace(/^The /, 'the ');
+  const full = {
+    sky: 'Look for <b>' + fname + '</b>: ' + F.stars.length + ' bright stars that seem to sit side by side on a flat sky. These are the ' + fmt(S.eye) + ' stars the eye can see.',
+    space: 'Watch the lines of <b>' + fname + '</b>. Its stars lie between ' + fmt(F.minLy) + ' and ' + fmt(F.maxLy) + ' light-years away' +
+      (F.together >= 4 ? '; ' + F.together + ' of the ' + F.stars.length + ' sit together at ' + fmt(F.togLo) + ' to ' + fmt(F.togHi) + ' and keep their shape.'
+                       : ', so from the side the figure is a long zigzag.'),
+    hr: 'Look for the <b>diagonal band</b>: most of the ' + fmt(S.hr) + ' stars sit on it, hot blue ones at the top left, cool red ones at the bottom right. The Sun is the ringed dot.',
+    near: 'Look at the <b>white line</b>: only stars above it can be seen by eye. ' + pct(S.eyeOutshine / S.eyeKnown) + ' of those give off more light than the Sun, which would itself drop out of sight at ' + fmt(S.sunGoneLy) + ' light-years.',
+    who: 'Compare the <b>M columns</b>. ' + pct(S.nearM / S.near.length) + ' of our nearest neighbours are dim red class-M stars, and the eye can see ' + fmt(S.nearMeye) + ' of those ' + fmt(S.nearM) + '. The night sky is a biased sample.'
+  }, short = {                                   // one line each, for the compact layout
+    sky: 'Look for <b>' + fname + '</b>: ' + F.stars.length + ' bright stars that seem to sit side by side on a flat sky.',
+    space: 'Watch the lines of <b>' + fname + '</b>: its stars lie ' + fmt(F.minLy) + ' to ' + fmt(F.maxLy) + ' light-years away' +
+      (F.together >= 4 ? '; ' + F.together + ' of the ' + F.stars.length + ' sit together and keep their shape.' : ', so from the side it is a long zigzag.'),
+    hr: 'Look for the <b>diagonal band</b>: most stars sit on it, hot blue at the top left, cool red at the bottom right.',
+    near: 'Only stars above the <b>white line</b> can be seen by eye; ' + pct(S.eyeOutshine / S.eyeKnown) + ' of them give off more light than the Sun.',
+    who: 'Compare the <b>M columns</b>: ' + pct(S.nearM / S.near.length) + ' of our neighbours are dim red class-M stars; the eye can see ' + fmt(S.nearMeye) + ' of those ' + fmt(S.nearM) + '.'
+  };
+  const text = [{sky: 'The sky from Earth', space: 'Step sideways, and the picture falls apart', hr: 'The same stars, sorted by colour and by light',
+    near: 'Near, or bright?', who: 'Who is out there, and who we see'}[cur], (COMPACT ? short : full)[cur],
+    {sky: 'Drag to look around · scroll to zoom', space: 'Drag to orbit · scroll to zoom', hr: 'Scroll to zoom · drag to move',
+     near: 'Scroll to zoom · drag to move', who: 'Point at a dot to see the star'}[cur]];
+  $('chips').children[1] && S.figs.forEach((f, j) => { $('chips').children[j].textContent = COMPACT ? f.name.replace(/^The /, '') : f.name; });
+  sideOut();
+  $('kick').textContent = (k + 1) + ' of ' + VIEWS.length; $('title').textContent = text[0]; $('say').innerHTML = text[1]; $('hint').textContent = text[2];
+  for (const b of $('nav').children) b.classList.toggle('on', b.dataset.v === cur);
+  for (const b of $('chips').children) b.classList.toggle('on', +b.dataset.k === fig);
+  $('ctl').classList.toggle('off', !is3(cur)); $('side').classList.toggle('off', cur !== 'space');
+  ovc.style.cursor = cur === 'who' ? 'default' : '';
+  if (history.replaceState) history.replaceState(null, '', location.pathname + location.search + '#' + (k + 1));
+}
+
+// ============================================================================ the loop
+let raf = 0, fpsAcc = 0, fpsN = 0, fpsWorst = 0;
+function kick(){ if (!raf) raf = requestAnimationFrame(frame); }
+function frame(t){
+  raf = 0; const n = now();
+  if (frozenT === null && T < 1){ T = Math.min(1, (n - tStart) / tDur); dirty = true; }
+  if (tweens.length){ const ts = tweens.slice();
+    for (const tw of ts){ const e = clamp((n - tw.t0) / tw.dur, 0, 1); tw.fn(e);
+      if (e >= 1){ const k = tweens.indexOf(tw); if (k >= 0) tweens.splice(k, 1); if (tw.done) tw.done(); } }
+    dirty = true; }
+  if (hoverXY && T >= 1 && !down){ const i = pick(hoverXY.x, hoverXY.y); hoverXY = null;
+    if (i !== hover){ hover = i; dirty = true; } ovc.classList.toggle('point', i >= 0); }
+  const twinkle = !STILL && cur === 'sky' && !document.hidden;
+  if (dirty || twinkle){ dirty = false; render(t);
+    if (Q.has('fps')){ const dt = t - lastTime; if (dt < 500){ fpsAcc += dt; fpsN++; fpsWorst = Math.max(fpsWorst, dt); }
+      if (fpsN >= 30){ $('fps').textContent = (fpsAcc / fpsN).toFixed(1) + ' ms a frame, worst ' + fpsWorst.toFixed(0); window.__fps = {mean: fpsAcc / fpsN, worst: fpsWorst}; fpsAcc = fpsN = fpsWorst = 0; } }
+    lastTime = t; }
+  if (T < 1 && frozenT === null || tweens.length || twinkle || dirty) kick();
+}
+
+// ============================================================================ start
+window.addEventListener('resize', () => { resize(); kick(); });
+resize();
+lookAtFig(); camSky(); upload(bA, L.sky); upload(bB, L.sky);
+const h0 = parseInt((location.hash || '').replace('#', ''), 10), v0 = VIEWS[h0 - 1] || 'sky';
+const from = VIEWS[parseInt(Q.get('from'), 10) - 1];
+if (from && Q.has('t') && from !== v0){
+  if (from !== 'sky') go(from, true); if (from === 'space' && Q.has('side')) setSide(+Q.get('side'));
+  go(v0, true); T = frozenT = clamp(+Q.get('t'), 0, 1);
+} else if (v0 !== 'sky') go(v0, true);
+if (cur === 'space' && Q.has('side')) setSide(+Q.get('side'));
+ui(); started = true;
+if (Q.get('star')){ const q = Q.get('star').toLowerCase(); let i = BYNAME.get(q);
+  if (i === undefined){ search(q); i = hits[0]; hits = []; showHits(); }
+  if (i !== undefined){ if (cur === 'sky' && i < NEYE){ const f = norm([PX[i], PY[i], PZ[i]]); sky.yaw = Math.atan2(f[1], f[0]); sky.pit = Math.asin(f[2]); camSky(); select(i, false); } else select(i, true); } }
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { dirty = true; kick(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+window.__stars = {go: go, S: S, state: () => ({cur: cur, T: T, hover: hover, pinned: pinned, side: side}), pick: pick, proj: i => Object.assign({}, proj(i)), byName: n => BYNAME.get(n.toLowerCase())};
+kick();
+})();
+</script>
+</body>
+</html>

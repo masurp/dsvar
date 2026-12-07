@@ -100,7 +100,7 @@
     code span.vs { color: #da4453; } /* VerbatimString */
     code span.wa { color: #da4453; } /* Warning */
   </style>
-  <link rel="stylesheet" href="../site_libs/revealjs/dist/theme/quarto-9f3f09ba3d3a22f802bcdd8b2464040d.css">
+  <link rel="stylesheet" href="../site_libs/revealjs/dist/theme/quarto-7ac70864ebc32b1ba49b8fdb35a73152.css">
   <link href="../site_libs/revealjs/plugin/quarto-line-highlight/line-highlight.css" rel="stylesheet">
   <link href="../site_libs/revealjs/plugin/reveal-menu/menu.css" rel="stylesheet">
   <link href="../site_libs/revealjs/plugin/reveal-menu/quarto-menu.css" rel="stylesheet">
@@ -2373,6 +2373,50 @@ Name the whisker.</p>
       }
     })();
     </script>
+
+    <div class="dsvar-piecebar" aria-label="Full-screen piece">
+      <button type="button" data-go="prev" aria-label="Previous slide">‹ Back</button>
+      <span class="dsvar-piecebar__title"></span>
+      <button type="button" data-go="next" aria-label="Next slide">Next slide ›</button>
+    </div>
+    <script>
+    // ---------------------------------------------------------------------------
+    // FULL-SCREEN PIECES. A slide with `background-iframe` and `data-piece="..."`
+    // shows a live page under a thin bar with the slide's title and two buttons.
+    // The buttons matter: once someone clicks inside the page, the arrow keys go
+    // to the page, and the deck would be stuck on that slide.
+    // ---------------------------------------------------------------------------
+    (function () {
+      var bar = document.querySelector(".dsvar-piecebar");
+      if (!bar) return;
+      function sync() {
+        var s = Reveal.getCurrentSlide();
+        var name = s && s.getAttribute("data-piece");
+        document.body.classList.toggle("dsvar-piece", !!name);
+        bar.querySelector(".dsvar-piecebar__title").textContent = name || "";
+      }
+      bar.addEventListener("click", function (e) {
+        var go = e.target.getAttribute && e.target.getAttribute("data-go");
+        if (go === "prev") Reveal.prev();
+        if (go === "next") Reveal.next();
+        window.focus();
+      });
+      // The pieces hand the deck's keys back (see the top of each explainer).
+      window.addEventListener("message", function (e) {
+        var go = e.data && e.data.dsvarDeck;
+        if (!document.body.classList.contains("dsvar-piece")) return;
+        if (go === "next") Reveal.next();
+        if (go === "prev") Reveal.prev();
+        if (go) window.focus();
+      });
+      function start() {
+        if (!window.Reveal || !Reveal.isReady || !Reveal.isReady()) return setTimeout(start, 150);
+        Reveal.on("slidechanged", sync); sync();
+      }
+      start();
+    })();
+    </script>
+
     
     <script>
       // htmlwidgets need to know to resize themselves when slides are shown/hidden.

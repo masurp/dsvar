@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>
+/* Inside a lecture deck this page fills a slide. A click here moves the
+   keyboard into this page, and the deck would then be stuck. So when the page
+   is embedded, the keys a deck is driven with go back to the deck; this page
+   is then driven with the mouse. In a text box, typing is left alone: only
+   Page Up and Page Down (a clicker's keys) go to the deck, and the arrows too
+   while the box is empty. Opened on its own, the page keeps all its keys. */
+(function () {
+  if (window.parent === window) return;
+  var KEYS = { ArrowRight: "next", ArrowDown: "next", PageDown: "next", " ": "next",
+               ArrowLeft: "prev", ArrowUp: "prev", PageUp: "prev" };
+  window.addEventListener("keydown", function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || !KEYS[e.key]) return;
+    var t = e.target, tag = t && t.tagName;
+    var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable);
+    if (typing) {
+      var page = e.key === "PageDown" || e.key === "PageUp";
+      var arrow = e.key === "ArrowRight" || e.key === "ArrowLeft";
+      if (!(page || (arrow && tag === "INPUT" && !t.value))) return;
+    }
+    e.preventDefault(); e.stopImmediatePropagation();
+    window.parent.postMessage({ dsvarDeck: KEYS[e.key] }, "*");
+  }, true);
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A hundred lives</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+  /* ==========================================================================
+     Week 7 lecture explainer — A HUNDRED LIVES.
+
+     How long people in the Netherlands live, then and now, told in eight
+     steps. A step is advanced with the round arrow, a click on the picture,
+     or the keys (right arrow, space, Enter; left arrow goes back).
+
+     THE PICTURE. A row holds 100 drawn figures, one per imaginary person,
+     all born together. Every row has a ground line, and the ground line is
+     the age axis (0 on the left). The living stand together in a block that
+     walks along the ground as they age; the block keeps one age step ahead
+     of the age it has reached. When a person dies, the figure falls
+     backwards, lies down and goes dim at the age it died, on a heap with
+     everyone else who died in the same age step. The step is the narrowest
+     of 2, 4 or 5 years in which a figure can lie at full length: 4 years on
+     the slide (1058 x 367) and full screen, 5 on a phone. Where figures are
+     small (two rows), two lie side by side in a step. So:
+       the heaps     are the histogram of ages at death, one figure each
+       the thin line the walking block leaves behind traces how many are
+                     still alive: the survival curve, to the block's scale
+       the block     empties from the top: the first to die stand in the
+                     top row, the last in the bottom row
+     Nothing is a separate chart. The two rows share one age axis.
+
+     WHAT THE FIGURES ARE, AND ARE NOT. Not real people and not a real
+     generation. The source is a PERIOD life table: the death rates of one
+     year (or five years together), by age. The 100 live their whole lives
+     under that one period's rates, as if nothing ever changed. The page says
+     so in step 1 and step 5.
+
+     HOW AGES AT DEATH ARE GIVEN. Nothing is drawn at random. data.js has,
+     per period and sex, CBS's survivors out of 100,000 at exact ages 0, 0.5,
+     1.5 ... 98.5 (CBS counts age on 31 December, so a row is reached half a
+     year before the birthday on average; see R/build-week07-lifetimes.R).
+     Past 98.5 the table's last death probability is applied again each year
+     up to age 115. Straight lines in between give a survival function S(a).
+     The person of rank k (k = 0 ... 99, in order of death) dies at the age
+     where S falls to 1 - (k + 0.5) / 100: evenly spaced quantiles. Every
+     count on the page is a count of figures, so it equals 100 * S(a) rounded
+     (31 of 100 dead by five here is 311 of 1,000 in the table). Life
+     expectancy is CBS's own figure. "Half are gone by m" uses the age where
+     S crosses one half, rounded up; "half are still alive at m", rounded
+     down. Which periods the story uses is a choice made here (STORY below);
+     every number in its sentences is worked out from data.js on load.
+
+     THE STEPS (women unless said).
+       1  1861-1865 at birth        5  2025 appears below, runs to 40
+       2  runs to age 5             6  2025 runs to the end
+       3  runs to the median        7  men, 1936-1940 above, 1941-1945 below
+       4  runs to the end           8  free: any two periods and sexes; drag
+                                       across the picture to set the age,
+                                       the round arrow plays both again
+
+     DATA. data.js, written by R/build-week07-lifetimes.R from Statistics
+     Netherlands (CBS), StatLine table 37360ned, CC BY 4.0. Five-year periods
+     1861-1865 to 1946-1950, then single years 1950 to 2025, women and men.
+
+     URL PARAMETERS.
+       ?step=N   open at step N (1-8) and play it
+       ?still    no animation: the end state of the step (step 6 if no
+                 ?step). fallback.png is ?still at 1058 x 367
+       ?dark     ignored: the page is always dark
+     Viewers who ask their system for reduced motion get ?still behaviour:
+     each step shows its end state at once.
+
+     LAYOUT. Designed for the slide frame, 1058 x 367: one-line sentence,
+     the labels and counts in a column on the left of each row. Below 640 px
+     wide (a phone) the labels sit above each row and the arrows at the
+     bottom. Larger windows scale the figures up to a cap. 2026-12-02.
+     ========================================================================== */
+  :root{
+    --bg:#0c1226; --bg-2:#080c1a; --ink:#f3ecdc; --ink-2:#c9c6c0; --muted:#8a93ad; --faint:#5d6684;
+    --warm:#ffc56e; --dead:#4d5878; --ground:#2c3654;
+    --font:"Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --fs-say:22px; --fs-note:15px; --pad:24px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0; height:100%; background:var(--bg-2)}
+  body{font-family:var(--font); color:var(--ink); overflow:hidden; -webkit-tap-highlight-color:transparent;
+       -webkit-user-select:none; user-select:none;
+       background:radial-gradient(ellipse 90% 80% at 50% 35%, #111a35 0%, var(--bg) 55%, var(--bg-2) 100%)}
+  canvas{position:absolute; inset:0; width:100%; height:100%; display:block; cursor:pointer; touch-action:manipulation}
+  body.free canvas{cursor:ew-resize; touch-action:pan-y}
+
+  .top{position:absolute; left:var(--pad); top:12px; right:calc(var(--pad) + 150px); pointer-events:none}
+  .say{font-size:var(--fs-say); font-weight:700; line-height:1.25; white-space:nowrap; letter-spacing:-.005em}
+  .say b{color:var(--warm); font-weight:700}
+  .note{font-size:var(--fs-note); line-height:1.3; color:var(--ink-2); margin-top:3px; white-space:nowrap; min-height:1.3em}
+  .note b{color:var(--ink); font-weight:700}
+
+  .nav{position:absolute; right:var(--pad); top:9px; display:flex; align-items:center; gap:10px}
+  .nav button{font:inherit; color:var(--ink); background:transparent; border:0; padding:0; cursor:pointer;
+              display:grid; place-items:center}
+  .nav button:focus-visible{outline:2px solid var(--warm); outline-offset:3px; border-radius:50%}
+  #back{width:30px; height:30px; border-radius:50%; color:var(--muted)}
+  #back:hover{color:var(--ink)}
+  #back[disabled]{visibility:hidden}
+  #next{width:40px; height:40px; border-radius:50%; border:1.5px solid var(--warm); color:var(--warm)}
+  #next:hover{background:rgba(255,197,110,.12)}
+  #next.pulse{animation:pulse 2.4s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,197,110,.35)} 50%{box-shadow:0 0 0 8px rgba(255,197,110,0)}}
+  .nav svg{width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+  #back svg{width:14px; height:14px}
+  #count{font-size:14px; color:var(--muted); font-variant-numeric:tabular-nums; min-width:2.6em; text-align:center}
+  .credit{position:absolute; right:var(--pad); top:56px; font-size:12.5px; color:var(--muted); white-space:nowrap; pointer-events:none}
+
+  .gut{position:absolute; display:flex; flex-direction:column; justify-content:flex-end; transition:opacity .5s}
+  .gut .big{font-size:30px; font-weight:700; line-height:1; color:var(--warm); font-variant-numeric:tabular-nums}
+  .gut .big.done{color:var(--ink)}
+  .gut .bigl{font-size:13px; color:var(--muted); margin-top:3px; line-height:1.2}
+  .gut .era{font-size:17px; font-weight:700; margin-top:12px; line-height:1.15; white-space:nowrap}
+  .gut .sex{font-size:13.5px; color:var(--ink-2); line-height:1.25; white-space:nowrap}
+  .gut select{font:inherit; color:inherit; background:transparent; border:0; border-bottom:1px dashed var(--muted);
+              padding:0 14px 0 0; margin:0; -webkit-appearance:none; appearance:none; cursor:pointer; max-width:100%;
+              background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+              background-position:right 4px center, right 0 center; background-size:4px 4px; background-repeat:no-repeat}
+  .gut select:focus-visible{outline:2px solid var(--warm); outline-offset:2px}
+  .gut select option{background:#101830; color:var(--ink)}
+  .gut .sel{display:none}
+  body.free .gut .sel{display:inline-block}
+  body.free .gut .txt{display:none}
+
+  /* a phone: labels above each row, arrows at the bottom */
+  body.narrow .say{white-space:normal}
+  body.narrow .note{white-space:normal}
+  body.narrow .top{right:var(--pad)}
+  body.narrow .nav{top:auto; bottom:14px; right:50%; transform:translateX(50%)}
+  body.narrow .credit{top:auto; bottom:6px; right:var(--pad); font-size:12px}
+  body.narrow .gut{flex-direction:row; align-items:baseline; justify-content:space-between; gap:10px}
+  body.narrow .gut .lab{display:flex; align-items:baseline; gap:8px; order:1}
+  body.narrow .gut .num{display:flex; align-items:baseline; gap:6px; order:2}
+  body.narrow .gut .era{margin-top:0}
+  body.narrow .gut .big{font-size:24px}
+  body.narrow .gut .bigl{margin-top:0}
+
+  .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+</style>
+</head>
+<body>
+<canvas id="cv" role="img" aria-label=""></canvas>
+<div class="top">
+  <div class="say" id="say"></div>
+  <div class="note" id="note"></div>
+</div>
+<div class="nav">
+  <button type="button" id="back" aria-label="Previous step"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button>
+  <div id="count" aria-hidden="true"></div>
+  <button type="button" id="next" aria-label="Next step"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button>
+</div>
+<div class="credit" id="credit"></div>
+<div class="gut" id="g0"></div>
+<div class="gut" id="g1"></div>
+<div class="sr" id="live" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script>
+const D = LIFETIMES_DATA, NP = D.periods.length;
+const N = 100;             // figures per row
+const COLS = 12;           // the walking block is 12 figures wide (9 rows, the top one short)
+const FALL = 850;          // one fall (or getting up again), milliseconds
+const SEED = 11;           // shuffles the columns within each row of the block
+
+const $ = id => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const STILL = Q.has('still') || REDUCED;
+const WORDS = ['none','one','two','three','four','five','six','seven','eight','nine','ten'];
+const say = n => n <= 10 ? WORDS[n] : String(n);
+const fmt1 = v => v.toFixed(1);
+
+// ---- the life table as lives (pure) --------------------------------------------
+function survival(t){
+  const a = [0], l = [t.l[0]];
+  for (let i = 1; i < 100; i++){ a.push(i - 0.5); l.push(t.l[i]); }
+  let cur = t.l[99];
+  for (let x = 99.5; x < D.tailTo; x += 1){ cur *= (1 - t.q); a.push(x); l.push(cur); }
+  a.push(D.tailTo); l.push(0);
+  return {a, l};
+}
+function S_at(s, age){            // share alive at an age, 0..1
+  if (age <= 0) return 1;
+  for (let j = 0; j < s.a.length - 1; j++) if (s.a[j + 1] >= age)
+    return (s.l[j] + (s.l[j + 1] - s.l[j]) * (age - s.a[j]) / (s.a[j + 1] - s.a[j])) / 1e5;
+  return 0;
+}
+function agesAtDeath(s){
+  const out = new Float64Array(N); let j = 0;
+  for (let k = 0; k < N; k++){
+    const target = 1e5 * (1 - (k + 0.5) / N);
+    while (s.l[j + 1] > target) j++;
+    const span = s.l[j] - s.l[j + 1];
+    out[k] = s.a[j] + (span > 0 ? (s.l[j] - target) / span : 0) * (s.a[j + 1] - s.a[j]);
+  }
+  return out;
+}
+function medianAge(s){
+  let j = 0; while (s.l[j + 1] > 5e4) j++;
+  return s.a[j] + (s.l[j] - 5e4) / (s.l[j] - s.l[j + 1]) * (s.a[j + 1] - s.a[j]);
+}
+const TABLES = {};
+function life(pi, sex){
+  const key = sex + pi;
+  if (!TABLES[key]){
+    const t = D[sex][pi], s = survival(t), d = agesAtDeath(s);
+    TABLES[key] = {pi, sex, t, s, d, e0: t.e0, median: medianAge(s), last: d[N - 1], label: D.periods[pi][0]};
+  }
+  return TABLES[key];
+}
+const deadBy = (L, a) => { let c = 0; for (const x of L.d) if (x <= a) c++; return c; };
+const aliveAt = (L, a) => N - deadBy(L, a);
+const findPeriod = (y0, y1) => D.periods.findIndex(p => p[1] === y0 && p[2] === y1);
+
+// the axis runs to just past the last death in any table, so every choice fits
+let AXMAX = 0;
+for (const sx of ['women','men']) for (let i = 0; i < NP; i++) AXMAX = Math.max(AXMAX, life(i, sx).last);
+AXMAX = Math.ceil(AXMAX + 1);
+
+// ---- the story -------------------------------------------------------------------
+// The periods are chosen here; every number in the words comes from the tables.
+const P_THEN = 0, P_NOW = NP - 1, P_PREWAR = findPeriod(1936, 1940), P_WAR = findPeriod(1941, 1945);
+const END = 'end';
+const THEN = life(P_THEN, 'women'), NOW = life(P_NOW, 'women');
+const PRE = life(P_PREWAR, 'men'), WAR = life(P_WAR, 'men');
+const STORY = [
+  { top:{pi:P_THEN, sex:'women', a0:0, a1:0}, bot:null, dur:0,
+    say:() => `100 girls are born in the Netherlands.`,
+    note:() => `Each figure lives a whole life under the death rates of <b>${THEN.label}</b>.` },
+  { top:{pi:P_THEN, sex:'women', a0:0, a1:5}, bot:null, dur:3200,
+    say:() => `By their fifth birthday, <b>${say(deadBy(THEN, 5))}</b> have died.`,
+    note:() => `Each one lies down at the age she died.` },
+  { top:{pi:P_THEN, sex:'women', a0:5, a1:Math.ceil(THEN.median)}, bot:null, dur:4500,
+    say:() => `By ${Math.ceil(THEN.median)}, <b>half of them</b> are gone.`,
+    note:() => `The thin line behind the walkers traces how many are still alive.` },
+  { top:{pi:P_THEN, sex:'women', a0:Math.ceil(THEN.median), a1:END}, bot:null, dur:5200,
+    say:() => `The last one dies at ${Math.floor(THEN.last)}. On average they lived <b>${fmt1(THEN.e0)}</b> years.`,
+    note:() => `${say(deadBy(THEN, 2))[0].toUpperCase() + say(deadBy(THEN, 2)).slice(1)} of the 100 died before their second birthday.` },
+  { top:{pi:P_THEN, sex:'women', a0:END, a1:END}, bot:{pi:P_NOW, sex:'women', a0:0, a1:40}, dur:4200,
+    say:() => `Now under the death rates of ${NOW.label}. By 40, <b>${say(deadBy(NOW, 40))}</b> ${deadBy(NOW, 40) === 1 ? 'has' : 'have'} died.`,
+    note:() => `These are ${NOW.label}'s rates, held fixed for a whole life.` },
+  { top:{pi:P_THEN, sex:'women', a0:END, a1:END}, bot:{pi:P_NOW, sex:'women', a0:40, a1:END}, dur:4800,
+    say:() => `Half are still alive at ${Math.floor(NOW.median)}. On average they live <b>${fmt1(NOW.e0)}</b> years.`,
+    note:() => `That is ${Math.round(NOW.e0 - THEN.e0)} years more than under the rates of ${THEN.label}.` },
+  { top:{pi:P_PREWAR, sex:'men', a0:0, a1:END}, bot:{pi:P_WAR, sex:'men', a0:0, a1:END}, dur:7600,
+    say:() => `The war years, for men.`,
+    note:() => `Between 20 and 45, <b>${deadBy(WAR, 45) - deadBy(WAR, 20)}</b> of 100 die under the rates of ${WAR.label}, ${deadBy(PRE, 45) - deadBy(PRE, 20)} under ${PRE.label}.` },
+  { top:{pi:P_THEN, sex:'women', a0:END, a1:END}, bot:{pi:P_NOW, sex:'women', a0:END, a1:END}, dur:0, free:true,
+    say:() => `Your turn. Pick any two periods.`,
+    note:() => `Drag across the picture to set the age. The round arrow plays both lives again.` }
+];
+const NS = STORY.length;
+
+// ---- the two rows ----------------------------------------------------------------
+function makeBand(i){
+  const b = {i, L:null, age:0, shown:false, alpha:0, alphaT0:-1, alpha0:0, alphaTo:0, key:0,
+             anim:null, figs:[]};
+  for (let k = 0; k < N; k++) b.figs.push({k, key:null, t0:-1, from:null, cur:null, kind:0});
+  return b;
+}
+const BANDS = [makeBand(0), makeBand(1)];
+function setBand(b, cfg){
+  if (!cfg){ fadeBand(b, false); return; }
+  const L = life(cfg.pi, cfg.sex);
+  if (L !== b.L){ b.L = L; b.key++; }
+  fadeBand(b, true);
+}
+function fadeBand(b, on){
+  if (b.shown === on) return;
+  b.shown = on; b.alpha0 = b.alpha; b.alphaTo = on ? 1 : 0; b.alphaT0 = STILL ? -1 : performance.now();
+  if (STILL) b.alpha = b.alphaTo;
+}
+const endAge = L => Math.min(AXMAX, L.last + 0.6);
+const resolve = (a, L) => a === END ? endAge(L) : a;
+
+// block slots: rank k stands in row rb (0 = bottom) and a shuffled column, so the
+// first to die are in the top row and the block empties from the top
+const SLOT = (() => {
+  let s = SEED >>> 0;
+  const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const out = [];
+  const rows = Math.ceil(N / COLS);
+  for (let k = 0; k < N; k++) out.push({rb: Math.floor((N - 1 - k) / COLS), col: 0});
+  for (let r = 0; r < rows; r++){
+    const ks = []; for (let k = 0; k < N; k++) if (out[k].rb === r) ks.push(k);
+    const cols = Array.from({length: COLS}, (_, i) => i);
+    for (let i = COLS - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [cols[i], cols[j]] = [cols[j], cols[i]]; }
+    ks.forEach((k, i) => out[k].col = cols[i]);
+  }
+  return out;
+})();
+const ROWS = Math.ceil(N / COLS);
+
+// ---- layout ----------------------------------------------------------------------
+// Two arrangements: one row (steps 1-4, larger figures) and two rows. Between
+// them every size is eased, so the first row shrinks as the second arrives.
+const cv = $('cv'), g = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, Lo = null, V = null, layoutT = 0, layoutFrom = 0, layoutTo = 0, layoutT0 = -1;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function sizes(bandH, rowCap, x0, x1){
+  const rowP = Math.min(bandH * 0.84 / ROWS, rowCap, (x1 - x0) * 0.2 / COLS / 0.62);
+  const colP = rowP * 0.62, figH = rowP * 0.9;
+  return {bandH, rowP, colP, figH, blockW: COLS * colP, blockH: ROWS * rowP};
+}
+function layout(){
+  DPR = window.devicePixelRatio || 1; W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  const narrow = W < 640;
+  document.body.classList.toggle('narrow', narrow);
+  const pad = narrow ? 16 : clamp(W * 0.0227, 18, 40);
+  const fsSay = narrow ? 20 : clamp(W * 0.0208, 18, 32), fsNote = narrow ? 15 : clamp(fsSay * 0.68, 14, 20);
+  const rs = document.documentElement.style;
+  rs.setProperty('--pad', pad + 'px'); rs.setProperty('--fs-say', fsSay + 'px'); rs.setProperty('--fs-note', fsNote + 'px');
+  // the room the words need: the tallest of all the steps, so the rows never jump
+  const sayEl = $('say'), noteEl = $('note'), keepS = sayEl.innerHTML, keepN = noteEl.innerHTML;
+  let textH = 0;
+  for (const st of STORY){ sayEl.innerHTML = st.say(); noteEl.innerHTML = st.note();
+    textH = Math.max(textH, document.querySelector('.top').getBoundingClientRect().bottom); }
+  sayEl.innerHTML = keepS; noteEl.innerHTML = keepN;
+  const gutter = narrow ? 0 : clamp(W * 0.135, 132, 200);
+  const head = narrow ? 34 : 0;                       // labels above each row on a phone
+  const tick = 18, gapB = tick + (narrow ? 22 : 10);
+  const top0 = textH + (narrow ? 16 : 8);
+  const bottom = H - (narrow ? 78 : 4) - tick;        // the lowest ground line at most here
+  const x0 = pad + gutter, xr = W - (narrow ? 6 : 10);
+  // two rows
+  const bandD = Math.max(50, Math.min((bottom - top0 - gapB - 2 * head) / 2, narrow ? 250 : 320));
+  const d = sizes(bandD, narrow ? 15 : 30, x0, xr);
+  // the age axis: room on the right for the walking block to reach 100
+  let pxYr = (xr - x0 - d.blockW - 6) / 102;
+  pxYr = Math.min(pxYr, (W - pad - x0) / AXMAX);
+  const stack = 2 * (head + bandD) + gapB, spare = Math.max(0, bottom - top0 - stack);
+  d.g0 = top0 + spare * 0.4 + head + bandD; d.g1 = d.g0 + gapB + head + bandD;
+  // one row
+  const bandS = Math.max(50, Math.min(bottom - top0 - head - 6, narrow ? 330 : 420));
+  const s = sizes(bandS, narrow ? 22 : 40, x0, xr);
+  s.g0 = top0 + (bottom - top0 - head - bandS) * 0.5 + head + bandS; s.g1 = d.g1;
+  // heaps: the narrowest age step (2, 4 or 5 years) in which a figure of the
+  // one-row size can lie at full length
+  const bin = [2, 4, 5].find(y => y * pxYr * 0.86 >= s.figH * 0.95) || 5;
+  const binW = bin * pxYr;
+  Lo = {narrow, pad, gutter, head, tick, x0, xr, pxYr, bin, binW, s, d};
+}
+function view(){
+  const t = easeIO(clamp(layoutT, 0, 1)), o = {};
+  for (const k of ['bandH','rowP','colP','figH','blockW','blockH','g0','g1']) o[k] = Lo.s[k] + (Lo.d[k] - Lo.s[k]) * t;
+  return o;
+}
+const xa = a => Lo.x0 + a * Lo.pxYr;
+const ageOfX = x => clamp((x - Lo.x0) / Lo.pxYr, 0, AXMAX);
+const ground = i => i ? V.g1 : V.g0;
+// the second row shows only once the first has made room for it
+const shownAlpha = b => b.alpha * (b.i === 1 ? clamp((layoutT - 0.65) / 0.35, 0, 1) : 1);
+
+// ---- where a figure belongs ------------------------------------------------------
+// A pose: centre x, y; sx, sy the size across and along the body; rot the turn.
+function blockLeft(b){ return Math.min(xa(b.age) + Lo.binW + 4, Lo.xr - V.blockW); }
+function target(b, k, out){
+  const L = b.L, d = L.d[k], gy = ground(b.i);
+  if (d > b.age){
+    const s = SLOT[k];
+    out.x = blockLeft(b) + (s.col + 0.5) * V.colP;
+    out.y = gy - s.rb * V.rowP - V.figH / 2 - 0.5;
+    out.sx = V.figH; out.sy = V.figH; out.rot = 0; out.dead = 0;
+  } else {
+    const bi = Math.floor(d / Lo.bin), first = b.firstInBin[bi], i = k - first;
+    const P = PILE, layer = Math.floor(i / P.per), j = i % P.per;
+    out.x = xa((bi + 0.5) * Lo.bin) - P.groupW / 2 + j * (P.len + P.gap) + P.len / 2;
+    out.y = gy - (layer + 0.5) * P.pitch - 0.5;
+    out.sx = P.th / 0.5; out.sy = P.len; out.rot = -Math.PI / 2; out.dead = 1;
+  }
+  return out;
+}
+function prepBand(b){
+  // which rank opens each age bin, and how tall one lying figure may be
+  const nb = Math.ceil(AXMAX / Lo.bin) + 1, cnt = new Int32Array(nb);
+  b.firstInBin = new Int32Array(nb).fill(-1);
+  for (let k = 0; k < N; k++){ const bi = Math.floor(b.L.d[k] / Lo.bin); cnt[bi]++; if (b.firstInBin[bi] < 0) b.firstInBin[bi] = k; }
+  let most = 1; for (const c of cnt) most = Math.max(most, c);
+  b.most = most;
+}
+// A lying figure keeps a person's proportions: as long as a standing one, a
+// little under half as thick. When figures are small, two lie side by side in
+// one age step, so the tallest heap still fits its row.
+let PILE = null;
+function pile(){
+  let most = 1; for (const b of BANDS) if (b.shown && b.L) most = Math.max(most, b.most);
+  const room = Lo.binW * 0.9, gap = 2, nat = V.figH * 1.02;
+  const per = Math.max(1, Math.floor((room + gap) / (nat + gap)));
+  const len = Math.min(nat, (room - (per - 1) * gap) / per);
+  const pitch = Math.min(len * 0.46 + 1.6, (V.bandH - 4) / Math.ceil(most / per));
+  const th = Math.max(1.5, Math.min(pitch - 1.1, len * 0.46));
+  return {per, len, gap, pitch, th, groupW: per * len + (per - 1) * gap};
+}
+
+// ---- time ------------------------------------------------------------------------
+const easeIO = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const easeSine = t => 0.5 - 0.5 * Math.cos(Math.PI * t);
+let raf = null;
+function kick(){ if (raf === null) raf = requestAnimationFrame(frame); }
+function runAge(b, a0, a1, dur){
+  b.age = a0;
+  if (STILL || dur <= 0 || a0 === a1){ b.age = a1; b.anim = null; return; }
+  b.anim = {a0, a1, t0: performance.now(), dur};
+}
+function frame(now){
+  raf = null;
+  let busy = false;
+  for (const b of BANDS){
+    if (b.anim){
+      const p = Math.min(1, (now - b.anim.t0) / b.anim.dur);
+      b.age = b.anim.a0 + (b.anim.a1 - b.anim.a0) * easeSine(p);
+      if (p >= 1) b.anim = null; else busy = true;
+    }
+    if (b.alphaT0 >= 0){
+      const p = Math.min(1, (now - b.alphaT0) / 600);
+      b.alpha = b.alpha0 + (b.alphaTo - b.alpha0) * p;
+      if (p >= 1) b.alphaT0 = -1; else busy = true;
+    }
+  }
+  if (layoutT0 >= 0){
+    const p = Math.min(1, (now - layoutT0) / 900);
+    layoutT = layoutFrom + (layoutTo - layoutFrom) * p;
+    if (p >= 1) layoutT0 = -1; else busy = true;
+  }
+  if (draw(now)) busy = true;
+  words();
+  if (busy) kick();
+}
+
+// ---- drawing ---------------------------------------------------------------------
+const C = {warm:[255,197,110], dead:[92,104,140], ground:'#2c3654', tick:'#8a93ad', trail:'rgba(255,197,110,.55)'};
+const rgb = c => `rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
+const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const FONT = (px, wt) => `${wt || 500} ${px}px "Space Grotesk", system-ui, sans-serif`;
+
+// one figure, added to the current path. Unit shape: height 1 (head at -0.5,
+// feet at +0.5), width 0.5. Women wear a dress, men do not (Isotype style).
+const SHAPES = {
+  women: [[-0.17,-0.215, 0.17,-0.215, 0.25,0.17, -0.25,0.17], [-0.135,0.15, -0.035,0.15, -0.035,0.5, -0.135,0.5], [0.035,0.15, 0.135,0.15, 0.135,0.5, 0.035,0.5]],
+  men:   [[-0.22,-0.215, 0.22,-0.215, 0.22,0.13, -0.22,0.13], [-0.18,0.11, -0.025,0.11, -0.025,0.5, -0.18,0.5], [0.025,0.11, 0.18,0.11, 0.18,0.5, 0.025,0.5]]
+};
+function figPath(x, y, sx, sy, rot, sex){
+  const c = Math.cos(rot), s = Math.sin(rot);
+  const lie = Math.min(1, Math.abs(rot) / (Math.PI / 2));   // legs close up as the figure lies down
+  for (let pi = 0; pi < 3; pi++){
+    const poly = SHAPES[sex][pi];
+    for (let i = 0; i < poly.length; i += 2){
+      let px0 = poly[i];
+      if (pi > 0 && Math.abs(px0) < 0.05) px0 = px0 * (1 - lie);
+      const ux = px0 * sx, uy = poly[i + 1] * sy;
+      const px = x + ux * c - uy * s, py = y + ux * s + uy * c;
+      if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+    }
+    g.closePath();
+  }
+  const hx = 0, hy = -0.36 * sy;
+  const px = x + hx * c - hy * s, py = y + hx * s + hy * c;
+  g.moveTo(px + 0.13 * sx * c, py + 0.13 * sx * s);
+  g.ellipse(px, py, 0.13 * sx, Math.min(0.13 * sy, 0.13 * sx * 1.6), rot, 0, Math.PI * 2);
+}
+
+const tmp = {x:0, y:0, sx:0, sy:0, rot:0, dead:0};
+function draw(now){
+  if (!Lo) return false;
+  V = view();
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.clearRect(0, 0, W, H);
+  for (const b of BANDS) if (b.L && b.prepKey !== b.key + ':' + Lo.bin){ prepBand(b); b.prepKey = b.key + ':' + Lo.bin; }
+  PILE = pile();
+  let busy = false;
+  for (const b of BANDS){
+    const A = shownAlpha(b);
+    if (!b.L || A <= 0.001) continue;
+    g.globalAlpha = A;
+    drawGround(b);
+    drawTrail(b);
+    // figures: settle each pose, starting a fall (or a rise) when its state changes
+    const falling = [];
+    g.beginPath();
+    let anyDead = false;
+    for (const f of b.figs){
+      target(b, f.k, tmp);
+      const key = tmp.dead + ':' + b.key + ':' + (tmp.dead ? PILE.per : 0);
+      if (f.key !== key){
+        if (f.cur && !STILL){ f.from = Object.assign({}, f.cur); f.t0 = now; f.kind = tmp.dead; }
+        f.key = key;
+      }
+      const t = f.cur || (f.cur = {});
+      if (f.t0 >= 0){
+        const p = (now - f.t0) / FALL;
+        if (p >= 1) f.t0 = -1;
+        else {
+          busy = true;
+          const e = easeIO(p), ey = f.kind && tmp.y > f.from.y ? p * p : e;
+          t.x = f.from.x + (tmp.x - f.from.x) * e; t.y = f.from.y + (tmp.y - f.from.y) * ey;
+          t.sx = f.from.sx + (tmp.sx - f.from.sx) * e; t.sy = f.from.sy + (tmp.sy - f.from.sy) * e;
+          t.rot = f.from.rot + (tmp.rot - f.from.rot) * e;
+          t.col = f.from.col + (tmp.dead - f.from.col) * e;   // 0 warm ... 1 dim
+          falling.push(f); continue;
+        }
+      }
+      t.x = tmp.x; t.y = tmp.y; t.sx = tmp.sx; t.sy = tmp.sy; t.rot = tmp.rot; t.col = tmp.dead;
+      if (tmp.dead){ figPath(t.x, t.y, t.sx, t.sy, t.rot, b.L.sex); anyDead = true; }
+    }
+    if (anyDead){ g.fillStyle = rgb(C.dead); g.fill(); }
+    // the living, with a little light around them
+    g.beginPath(); let anyLive = false;
+    for (const f of b.figs){ const t = f.cur; if (f.t0 < 0 && !t.col){ figPath(t.x, t.y, t.sx, t.sy, t.rot, b.L.sex); anyLive = true; } }
+    if (anyLive){
+      g.save(); g.shadowColor = 'rgba(255,184,90,.55)'; g.shadowBlur = V.figH * 0.7;
+      g.fillStyle = rgb(C.warm); g.fill(); g.restore();
+    }
+    for (const f of falling){
+      const t = f.cur; g.beginPath(); figPath(t.x, t.y, t.sx, t.sy, t.rot, b.L.sex);
+      g.fillStyle = rgb(mixc(C.warm, C.dead, t.col)); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  return busy;
+}
+function drawGround(b){
+  const gy = ground(b.i) + 0.5, xe = xa(AXMAX);
+  g.fillStyle = C.ground; g.fillRect(Lo.x0 - 6, gy, xe - Lo.x0 + 6, 1);
+  g.font = FONT(Lo.narrow ? 12 : 12.5); g.textBaseline = 'top'; g.textAlign = 'center';
+  const every = Lo.pxYr * 10 < 34 ? 20 : 10;
+  for (let a = 0; a <= AXMAX; a += 10){
+    const x = Math.round(xa(a)) + 0.5;
+    g.fillStyle = C.ground; g.fillRect(x - 0.5, gy, 1, 4);
+    if (a % every === 0){ g.fillStyle = C.tick; g.fillText(a, x, gy + 5); }
+  }
+  const last = Math.floor(AXMAX / every) * every;
+  g.textAlign = 'left'; g.fillStyle = C.tick;
+  if (xa(last) + 52 < W - 4) g.fillText('age', xa(last) + 22, gy + 5);
+}
+function drawTrail(b){
+  // the share alive at each age, as high as the full block: the survival curve
+  if (b.age <= 0) return;
+  const gy = ground(b.i), h = V.blockH, s = b.L.s, end = Math.min(b.age, AXMAX);
+  g.beginPath();
+  for (let a = 0; ; a = Math.min(end, a + 0.25)){
+    const x = xa(a), y = gy - S_at(s, a) * h;
+    if (a === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    if (a >= end) break;
+  }
+  // carry on to the block, so line and walkers meet
+  const alive = S_at(s, end);
+  if (alive > 0) g.lineTo(blockLeft(b), gy - alive * h);
+  g.strokeStyle = C.trail; g.lineWidth = Lo.narrow ? 1.2 : 1.5; g.lineJoin = 'round'; g.stroke();
+}
+
+// ---- words -----------------------------------------------------------------------
+let step = 0, lastWords = '';
+function gutterHTML(i){
+  return `<div class="num"><div class="big"></div><div class="bigl"></div></div>
+    <div class="lab"><div class="era"><span class="txt"></span><select class="sel" aria-label="Period of the death rates, row ${i + 1}">${
+      D.periods.map((p, j) => `<option value="${j}">${p[0]}</option>`).join('')}</select></div>
+    <div class="sex"><span class="txt"></span><select class="sel" aria-label="Women or men, row ${i + 1}"><option value="women">women</option><option value="men">men</option></select></div></div>`;
+}
+function words(){
+  for (const b of BANDS){
+    const el = $('g' + b.i);
+    const A = Lo ? shownAlpha(b) : b.alpha;
+    el.style.opacity = A;
+    el.style.visibility = A > 0.01 ? 'visible' : 'hidden';
+    if (!b.L || !Lo) continue;
+    const gy = ground(b.i);
+    if (Lo.narrow){
+      el.style.left = Lo.pad + 'px'; el.style.right = Lo.pad + 'px'; el.style.width = '';
+      el.style.top = (gy - V.bandH - Lo.head) + 'px'; el.style.height = Lo.head + 'px';
+    } else {
+      el.style.left = Lo.pad + 'px'; el.style.width = (Lo.gutter - 14) + 'px'; el.style.right = '';
+      el.style.top = (gy - V.bandH) + 'px'; el.style.height = (V.bandH + 1) + 'px';
+    }
+    const alive = aliveAt(b.L, b.age), done = alive === 0;
+    const big = el.querySelector('.big'), bl = el.querySelector('.bigl');
+    const v = done ? fmt1(b.L.e0) : String(alive);
+    const lab = done ? 'years on average' : b.age < 0.05 ? 'just born' : `alive at ${Math.floor(b.age + 1e-6)}`;
+    if (big.textContent !== v) big.textContent = v;
+    if (bl.textContent !== lab) bl.textContent = lab;
+    big.classList.toggle('done', done);
+    const txt = el.querySelectorAll('.txt');
+    txt[0].textContent = b.L.label; txt[1].textContent = b.L.sex;
+    const sel = el.querySelectorAll('select');
+    if (+sel[0].value !== b.L.pi) sel[0].value = b.L.pi;
+    if (sel[1].value !== b.L.sex) sel[1].value = b.L.sex;
+  }
+}
+function describe(){
+  // a fuller text for screen readers, said after each step's sentence
+  const parts = [];
+  for (const b of BANDS) if (b.shown){
+    const L = b.L, a = STILL || !b.anim ? b.age : b.anim.a1;
+    const alive = aliveAt(L, a);
+    parts.push(`${L.label}, ${L.sex}: ` + (alive === 0
+      ? `all 100 have died; life expectancy at birth ${fmt1(L.e0)} years; half had died by ${Math.ceil(L.median)}.`
+      : `${alive} of 100 alive at age ${Math.floor(a)}.`));
+  }
+  const txt = 'One hundred figures per row, each an imaginary person living under one period\'s Dutch death rates. ' + parts.join(' ');
+  cv.setAttribute('aria-label', txt);
+  // one live region: the step's sentence and note, then what the rows show
+  $('live').textContent = [$('say').textContent, $('note').textContent, parts.join(' ')].join(' ');
+}
+
+// ---- steps -----------------------------------------------------------------------
+function go(n, how){                // how: 'play' (run the step) or 'jump' (end state at once)
+  n = clamp(n, 0, NS - 1);
+  const st = STORY[n], prev = step;
+  // finish whatever is running
+  for (const b of BANDS) if (b.anim){ b.age = b.anim.a1; b.anim = null; }
+  step = n;
+  const two = !!st.bot;
+  setBand(BANDS[0], st.top); setBand(BANDS[1], st.bot);
+  const lt = two ? 1 : 0;
+  if (lt !== layoutTo || layoutT !== lt){
+    layoutFrom = layoutT; layoutTo = lt;
+    if (STILL || how === 'init') { layoutT = lt; layoutT0 = -1; } else layoutT0 = performance.now();
+  }
+  [st.top, st.bot].forEach((cfg, i) => {
+    if (!cfg) return;
+    const b = BANDS[i], L = b.L, a0 = resolve(cfg.a0, L), a1 = resolve(cfg.a1, L);
+    if (how === 'play') runAge(b, a0, a1, st.dur); else runAge(b, a1, a1, 0);
+  });
+  document.body.classList.toggle('free', !!st.free);
+  $('say').innerHTML = st.say(); $('note').innerHTML = st.note();
+  $('count').textContent = (n + 1) + ' / ' + NS;
+  $('back').disabled = n === 0;
+  const nx = $('next');
+  nx.classList.toggle('pulse', n === 0 && !STILL);
+  nx.setAttribute('aria-label', st.free ? 'Play both again' : 'Next step');
+  nx.innerHTML = st.free
+    ? '<svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M12 1.8v3h-3"/></svg>'
+    : '<svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg>';
+  describe();
+  kick();
+}
+function next(){
+  const st = STORY[step];
+  if (st.free){ replay(); return; }
+  if (step < NS - 1) go(step + 1, STILL ? 'jump' : 'play');
+}
+function back(){ if (step > 0) go(step - 1, 'jump'); }
+function replay(){
+  for (const b of BANDS) if (b.shown) runAge(b, 0, endAge(b.L), STILL ? 0 : 7600);
+  describe(); kick();
+}
+
+// free play: the selects and dragging across the picture
+['g0','g1'].forEach((id, i) => {
+  const el = $(id); el.innerHTML = gutterHTML(i);
+  const sel = el.querySelectorAll('select');
+  const change = () => {
+    const b = BANDS[i];
+    setBand(b, {pi: +sel[0].value, sex: sel[1].value});
+    if (b.anim){ b.anim = null; }
+    b.age = Math.min(b.age, endAge(b.L)) >= endAge(b.L) - 0.7 ? endAge(b.L) : b.age;
+    describe(); kick();
+  };
+  sel[0].addEventListener('change', change); sel[1].addEventListener('change', change);
+});
+let dragging = false;
+function scrub(e){
+  const a = ageOfX(e.clientX);
+  for (const b of BANDS) if (b.shown){ b.anim = null; b.age = Math.min(a, endAge(b.L)); }
+  kick();
+}
+cv.addEventListener('pointerdown', e => {
+  if (STORY[step].free){ dragging = true; cv.setPointerCapture(e.pointerId); scrub(e); }
+});
+cv.addEventListener('pointermove', e => { if (dragging) scrub(e); });
+cv.addEventListener('pointerup', () => { if (dragging) describe(); dragging = false; });
+cv.addEventListener('pointercancel', () => { dragging = false; });
+cv.addEventListener('click', () => { if (!STORY[step].free) next(); });
+$('next').addEventListener('click', e => { next(); e.currentTarget.blur(); });
+$('back').addEventListener('click', e => { back(); e.currentTarget.blur(); });
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target && e.target.tagName === 'SELECT') return;
+  if (e.target && e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return;   // the button's own click
+  if (['ArrowRight',' ','Enter','PageDown'].includes(e.key)){ e.preventDefault(); next(); }
+  else if (['ArrowLeft','PageUp'].includes(e.key)){ e.preventDefault(); back(); }
+  else if (e.key === 'Home'){ e.preventDefault(); go(0, 'jump'); }
+});
+
+// ---- start -----------------------------------------------------------------------
+$('credit').textContent = `Data: CBS StatLine, table ${D.table}, CC BY 4.0`;
+layout();
+const want = parseInt(Q.get('step'), 10);
+const first = isFinite(want) ? clamp(want - 1, 0, NS - 1) : (Q.has('still') ? 5 : 0);
+// arriving at a later step: the rows start as the step before left them
+if (first > 0 && !STILL) go(first - 1, 'init');
+go(first, STILL ? 'jump' : (first > 0 ? 'play' : 'init'));
+if (STILL){ layoutT = layoutTo; }
+for (const b of BANDS){ b.alpha = b.shown ? 1 : 0; b.alphaT0 = -1; }
+kick();
+const relayout = () => { layout(); for (const b of BANDS) b.prepKey = null; kick(); };
+window.addEventListener('resize', relayout);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
+</script>
+</body>
+</html>

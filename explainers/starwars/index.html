@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>
+/* Inside a lecture deck this page fills a slide. A click here moves the
+   keyboard into this page, and the deck would then be stuck. So when the page
+   is embedded, the keys a deck is driven with go back to the deck; this page
+   is then driven with the mouse. In a text box, typing is left alone: only
+   Page Up and Page Down (a clicker's keys) go to the deck, and the arrows too
+   while the box is empty. Opened on its own, the page keeps all its keys. */
+(function () {
+  if (window.parent === window) return;
+  var KEYS = { ArrowRight: "next", ArrowDown: "next", PageDown: "next", " ": "next",
+               ArrowLeft: "prev", ArrowUp: "prev", PageUp: "prev" };
+  window.addEventListener("keydown", function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || !KEYS[e.key]) return;
+    var t = e.target, tag = t && t.tagName;
+    var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable);
+    if (typing) {
+      var page = e.key === "PageDown" || e.key === "PageUp";
+      var arrow = e.key === "ArrowRight" || e.key === "ArrowLeft";
+      if (!(page || (arrow && tag === "INPUT" && !t.value))) return;
+    }
+    e.preventDefault(); e.stopImmediatePropagation();
+    window.parent.postMessage({ dsvarDeck: KEYS[e.key] }, "*");
+  }, true);
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Star Wars as a growing network</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+  /* ==========================================================================
+     Week 7 lecture explainer — STAR WARS AS A GROWING NETWORK.
+
+     Who speaks to whom in Star Wars, Episodes I to VII, as a network that
+     builds up film by film. Week 6 drew networks that stand still; this one
+     adds time, and lets the room choose the order the films come in.
+
+     WHAT THE MARKS MEAN
+       circle      one character. Area = the number of scenes the character
+                   has been in so far (radius = rk * sqrt(scenes))
+       line        two characters speak in the same scene. Width grows with
+                   the number of scenes they have shared so far
+       colour      the trilogy in which the character has most of their
+                   scenes (I to III, IV to VI, VII). A rule worked out in the
+                   build script, not a field of the dataset; it does not
+                   change with the order of the films
+       white ring  the character is new in the film now on screen; lines new
+                   in that film are drawn brighter
+       faint dot   a character who has not appeared yet
+       position    one layout for the whole network, worked out once in R
+                   with a fixed seed, so nobody moves while the network
+                   grows. Linked characters sit close together; left to right
+                   roughly follows the films a character is in. Up and down
+                   mean nothing.
+
+     TIME. One step is one film, seven steps in all. The dataset is one
+     network per film and does not say in which scene a link was made, so
+     inside a step everything from that film grows at the same pace. The
+     page says so under the timeline. No order of scenes is invented.
+
+     ORDER. Story order (Episodes I to VII) or release order (IV, V, VI, I,
+     II, III, VII: 1977 to 2015). Both end in the same picture; the middle
+     differs. Changing the order keeps the number of films watched.
+
+     DATA. data.js, written by R/build-week07-starwars.R from Evelina
+     Gabasova (2016), "Star Wars social network", v1.0.1,
+     https://doi.org/10.5281/zenodo.1411479, CC BY: the seven files
+     starwars-episode-N-interactions-allCharacters.json (taken from the film
+     scripts; R2-D2 and Chewbacca are added by her from her "mentions"
+     network, the scenes in which a name is mentioned). Kept as she has it:
+     Anakin and Darth Vader are two characters, the Emperor is one (also
+     Palpatine and Darth Sidious), Boushh is not Leia. Film titles and years
+     are added in the build script. Every number on the page is counted here
+     from data.js.
+
+     CONTROLS. Buttons and dragging only; a click on empty space only lets go
+     of a picked character. Play / Pause, one film back, one film on, drag
+     the marker on the timeline. Point at or tap a character for their
+     numbers; type or pick a name in the box; "Follow" lights up Anakin and
+     Darth Vader together.
+     Keys: Space play / pause, Left and Right one film, Home and End the two
+     ends, Escape lets go of the picked character.
+
+     URL PARAMETERS
+       #N              open after N films (0 to 7); the default is #0
+       ?order=release  release order (default: story)
+       ?at=0.5         open at that fraction of the timeline (0.5 = halfway
+                       through the fourth film); wins over #N
+       ?who=Leia       open with that character picked
+       ?follow         open with Anakin and Darth Vader followed
+       ?play           start playing at once
+       ?still          no movement at all: every change is a jump and nothing
+                       pulses (for screenshots; fallback.png is ?still#7)
+     Viewers who ask their system for reduced motion get the same as ?still,
+     and Play then moves one whole film at a time.
+
+     TWO SIZES. On a slide the frame is short (1058 x 367 px in the deck), so
+     under 430 px of height the page goes compact: a one-line header that
+     carries the legend, a slimmer side panel, a lower timeline, one line of
+     text at the bottom, and the flatter of the two layouts in data.js (cx,
+     cy), which keeps the same neighbours but leaves more room per name.
+     fallback.png is the compact page at 1058 x 367.
+
+     The ground is dark in every setting: there is no light version.
+     No film title lettering, logo, still or picture of a character is used.
+     2026-12-02.
+     ========================================================================== */
+  :root{
+    --bg:#0a0f15; --surface:#121a24; --hair:#223040; --border:#33465a;
+    --ink:#eaf0f5; --ink-2:#c9d4de; --ink-3:#a7b5c2; --muted:#8a9aaa;
+    --accent:#63ba8a; --on-accent:#06130c;
+    --g0:#6fa9e3; --g1:#5fc08f; --g2:#e8b767; --new:#ffffff;
+    --font:"Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:var(--font); font-size:13px; background:var(--bg); color:var(--ink); overflow:hidden;
+       -webkit-tap-highlight-color:transparent; display:flex; flex-direction:column;
+       background-image:radial-gradient(ellipse at 40% 45%, #111b27 0%, var(--bg) 70%)}
+  button,input{font:inherit}
+  button{font-size:13px; font-weight:500; color:var(--ink-2); background:var(--surface);
+         border:1px solid var(--border); border-radius:6px; padding:5px 11px; cursor:pointer;
+         white-space:nowrap; line-height:1.3}
+  button:hover{border-color:var(--accent)}
+  button:focus-visible, input:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+  button[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:700}
+
+  .head{flex:0 0 auto; padding:10px 18px 6px; display:flex; align-items:center; gap:12px}
+  .kick{font-size:13px; font-weight:700; letter-spacing:.08em; color:var(--accent); text-transform:uppercase; white-space:nowrap}
+  .task{font-size:16px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1 1 auto; min-width:0}
+  .lbl{font-size:13px; color:var(--muted); white-space:nowrap}
+  .seg2{display:flex}
+  .seg2 button:first-child{border-radius:6px 0 0 6px}
+  .seg2 button:last-child{border-radius:0 6px 6px 0; margin-left:-1px}
+
+  .main{flex:1 1 auto; min-height:0; display:flex; gap:12px; padding:0 18px}
+  .stage{flex:1 1 auto; min-width:0; position:relative}
+  canvas{position:absolute; left:0; top:0; display:block; touch-action:manipulation}
+  .tip{position:absolute; pointer-events:none; background:rgba(8,13,19,.94); border:1px solid var(--border);
+       border-radius:6px; padding:4px 9px; font-size:13px; line-height:1.35; white-space:nowrap; display:none; z-index:2}
+  .tip b{font-weight:700}
+  .tip span{color:var(--ink-3)}
+
+  .side{flex:0 0 244px; min-width:0; display:flex; flex-direction:column; gap:5px; font-size:13px; line-height:1.4}
+  .now{color:var(--muted); font-weight:700; letter-spacing:.06em; text-transform:uppercase}
+  .film{font-size:14px; font-weight:700; min-height:36px; line-height:1.3}
+  .film span{font-weight:400; color:var(--ink-3)}
+  .facts{display:grid; grid-template-columns:auto 1fr; column-gap:10px; row-gap:1px; font-variant-numeric:tabular-nums}
+  .facts dt{color:var(--ink-3)} .facts dd{margin:0; font-weight:700; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .facts dd span{font-weight:400; color:var(--ink-3)}
+  .pick{display:flex; gap:6px; flex-wrap:wrap}
+  .pick input{flex:1 1 0; min-width:0; width:0; font-size:13px; color:var(--ink); background:var(--surface);
+              border:1px solid var(--border); border-radius:6px; padding:5px 9px}
+  .pick input::placeholder{color:var(--muted)}
+  .pick button{padding:5px 9px}
+  #follow{text-align:center; padding:5px 6px; flex:1 0 100%}
+  .card{flex:1 1 auto; min-height:0; overflow:hidden; border-top:1px solid var(--hair); padding-top:5px; color:var(--ink-3); line-height:1.33}
+  .card b{color:var(--ink)} .card .nm{font-size:14px; font-weight:700; color:var(--ink)}
+  .card i.sw, .legend i.sw{display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:-1px}
+  .legend{flex:0 0 auto; color:var(--ink-3); border-top:1px solid var(--hair); padding-top:4px; line-height:1.33}
+  .legend span{white-space:nowrap; margin-right:9px}
+  .legend i.ring{display:inline-block; width:10px; height:10px; border-radius:50%; border:2px solid var(--new);
+                 margin-right:5px; vertical-align:-1px}
+
+  .time{flex:0 0 auto; padding:6px 18px 2px; display:flex; align-items:flex-start; gap:8px}
+  .time button{height:32px}
+  #play{min-width:86px; border-color:var(--accent); color:var(--accent); font-weight:700}
+  #play[aria-pressed="true"]{color:var(--on-accent)}
+  .track{flex:1 1 auto; min-width:0; position:relative; height:46px; cursor:pointer; touch-action:none; margin:0 8px}
+  .rail{position:absolute; left:0; right:0; top:11px; height:8px; border-radius:4px; background:var(--hair)}
+  .fill{position:absolute; left:0; top:11px; height:8px; border-radius:4px; background:var(--accent); width:0}
+  .tick{position:absolute; top:9px; width:2px; height:12px; background:var(--bg)}
+  .knob{position:absolute; top:5px; width:20px; height:20px; margin-left:-10px; border-radius:50%;
+        background:var(--ink); border:3px solid var(--accent); box-shadow:0 0 0 3px rgba(10,15,21,.7)}
+  .segs{position:absolute; left:0; right:0; top:25px; display:flex}
+  .segs div{flex:1 1 0; text-align:center; font-size:13px; color:var(--muted); white-space:nowrap; line-height:1.5;
+            font-variant-numeric:tabular-nums}
+  .segs div b{color:var(--ink-3); font-weight:700}
+  .segs div.done{color:var(--ink-3)} .segs div.done b{color:var(--ink)}
+  .segs div.cur b{color:var(--accent)} .segs div.cur{color:var(--ink-2)}
+
+  .foot{flex:0 0 auto; padding:4px 18px 7px; display:flex; gap:18px; align-items:flex-start}
+  .note{flex:1 1 auto; font-size:13px; line-height:1.4; color:var(--ink-3); min-height:37px}
+  .note b{color:var(--ink)}
+  .credit{flex:0 0 310px; font-size:13px; line-height:1.4; color:var(--muted)}
+  noscript img{max-width:100%}
+  .short, .hl{display:none}
+  @media (max-height:430px){
+    .kick, .lbl, .long, .now, #clear, .side .legend{display:none}
+    .short{display:inline} .hl{display:block}
+    .head{padding:5px 18px 4px; gap:14px}
+    .task{font-size:15px; flex:0 1 auto}
+    .hl{flex:1 1 auto; border:0; padding:0; text-align:right; white-space:nowrap; font-size:13px; line-height:1.3}
+    .hl span:last-child{margin-right:0}
+    button{padding:3px 9px}
+    .side{flex-basis:256px; gap:4px}
+    .film{min-height:36px}
+    .pick input{padding:3px 8px}
+    #follow{flex:0 0 auto; padding:3px 8px}
+    .card{padding-top:4px}
+    .time{padding:3px 18px 0}
+    .time button{height:28px}
+    #play{min-width:80px}
+    .track{height:30px}
+    .rail, .fill{top:3px; height:6px}
+    .tick{top:1px; height:10px}
+    .knob{top:-3px; width:18px; height:18px; margin-left:-9px}
+    .segs{top:11px}
+    .foot{padding:1px 18px 5px; align-items:baseline}
+    .note{min-height:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+    .credit{flex:0 0 auto; white-space:nowrap}
+  }
+  @media (min-width:1300px){
+    .side{flex-basis:290px; gap:10px; font-size:15px} .credit{flex-basis:360px; font-size:14px}
+    .film{font-size:17px; min-height:46px} .card .nm{font-size:17px}
+    .task{font-size:19px} .note{font-size:15px} .segs div{font-size:14px}
+  }
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="kick">Network over time</div>
+  <div class="task">Who speaks to whom in Star Wars, film by film</div>
+  <div class="legend hl" id="legend2"></div>
+  <span class="lbl">What comes first?</span>
+  <div class="seg2">
+    <button id="oStory" aria-pressed="true">Story order<span class="long">, I to VII</span></button>
+    <button id="oRelease" aria-pressed="false">Release order<span class="long">, 1977 to 2015</span></button>
+  </div>
+</div>
+<div class="main">
+  <div class="stage" id="stage"><canvas id="cv"></canvas><div class="tip" id="tip"></div>
+    <noscript><img src="fallback.png" alt="The finished network of Star Wars characters after seven films."></noscript></div>
+  <div class="side">
+    <div>
+      <div class="now" id="now"></div>
+      <div class="film" id="film"></div>
+    </div>
+    <dl class="facts">
+      <dt>Characters</dt><dd id="fN"></dd>
+      <dt>Links</dt><dd id="fL"></dd>
+      <dt>Most links</dt><dd id="fD"></dd>
+      <dt>Most scenes</dt><dd id="fS"></dd>
+    </dl>
+    <div class="pick">
+      <input id="who" list="names" placeholder="Find a character" autocomplete="off" spellcheck="false" aria-label="Find a character">
+      <datalist id="names"></datalist>
+      <button id="clear" aria-label="Let go of the picked character">Clear</button>
+      <button id="follow" aria-pressed="false">Follow Anakin / <span class="long">Darth </span>Vader</button>
+    </div>
+    <div class="card" id="card"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+</div>
+<div class="time">
+  <button id="play" aria-pressed="false">Play</button>
+  <button id="prev" aria-label="One film back">&#9664;</button>
+  <div class="track" id="track" role="slider" aria-label="Films watched" aria-valuemin="0" aria-valuemax="7" aria-valuenow="0" tabindex="0">
+    <div class="rail"></div><div class="fill" id="fill"></div>
+    <div class="segs" id="segs"></div>
+    <div class="knob" id="knob"></div>
+  </div>
+  <button id="next" aria-label="One film on">&#9654;</button>
+</div>
+<div class="foot">
+  <div class="note" id="note"></div>
+  <div class="credit"><span class="long">One step is one film: the data does not say which scene. Data: E. Gabasova (2016), CC BY.</span><span class="short">One step = one film. Data: E. Gabasova (2016), CC BY.</span></div>
+</div>
+<script src="data.js"></script>
+<script>
+const D = STARWARS_DATA, NODES = D.nodes, LINKS = D.links, FILMS = D.films;
+const N = NODES.length, M = LINKS.length, NF = FILMS.length;
+const ORDERS = { story: FILMS.map((_, i) => i), release: D.release };
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+
+// ---- counted once from the data ------------------------------------------------
+const TOT = NODES.map(n => n.s.reduce((a, b) => a + b, 0));
+const LTOT = LINKS.map(l => l[2].reduce((a, b) => a + b, 0));
+const DEG = new Array(N).fill(0); LINKS.forEach(l => { DEG[l[0]]++; DEG[l[1]]++; });
+const BYID = {}; NODES.forEach((n, i) => { BYID[n.id] = i; });
+const ANAKIN = BYID['ANAKIN'], VADER = BYID['DARTH VADER'];
+// first[order][i]: the step (0-6) at which character i, or link j, first appears
+const FIRSTN = {}, FIRSTL = {};
+for (const key in ORDERS){
+  const ord = ORDERS[key];
+  FIRSTN[key] = NODES.map(n => ord.findIndex(f => n.s[f] > 0));
+  FIRSTL[key] = LINKS.map(l => ord.findIndex(f => l[2][f] > 0));
+}
+const MAXL = Math.max.apply(null, LTOT);
+
+// ---- state -----------------------------------------------------------------------
+const Q = new URLSearchParams(location.search);
+const reduced = Q.has('still') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const FILM_MS = 2400, HOLD_MS = 900, STEP_MS = 700, MIX_MS = 600, JUMP_HOLD_MS = 1600;
+let order = Q.get('order') === 'release' ? 'release' : 'story';
+let prevOrder = order, mix = 1;          // mix < 1 while the picture changes from one order to the other
+let p = 0, target = 0, rate = 0;         // films watched so far, 0 to 7; a whole number is a state at rest
+let playing = false, holdUntil = 0, raf = null, last = null, dragging = false;
+let picked = -1, hover = -1, follow = false;
+
+// scenes so far per character (outS) and per link (outL), for an order and a p
+const SA = new Float64Array(N), SB = new Float64Array(N), LA = new Float64Array(M), LB = new Float64Array(M);
+const curS = new Float64Array(N), curL = new Float64Array(M);
+function calc(key, pos, outS, outL){
+  const ord = ORDERS[key], w = new Float64Array(NF);
+  for (let k = 0; k < NF; k++) w[ord[k]] = ease(clamp(pos - k, 0, 1));
+  for (let i = 0; i < N; i++){ const s = NODES[i].s; let v = 0; for (let f = 0; f < NF; f++) v += w[f] * s[f]; outS[i] = v; }
+  for (let j = 0; j < M; j++){ const s = LINKS[j][2]; let v = 0; for (let f = 0; f < NF; f++) v += w[f] * s[f]; outL[j] = v; }
+}
+function compute(){
+  calc(order, p, SA, LA);
+  if (mix < 1){
+    calc(prevOrder, p, SB, LB); const e = ease(mix);
+    for (let i = 0; i < N; i++) curS[i] = SB[i] + (SA[i] - SB[i]) * e;
+    for (let j = 0; j < M; j++) curL[j] = LB[j] + (LA[j] - LB[j]) * e;
+  } else { curS.set(SA); curL.set(LA); }
+}
+// The film the page is talking about: the one being added, or the last one
+// added when the picture is at rest. 0 = nothing yet.
+const stepNow = () => Math.ceil(p - 1e-9);
+
+// ---- canvas, geometry, labels ------------------------------------------------------
+const stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d'), tip = $('tip');
+let W = 0, H = 0, RS = 1, FS = 13;
+const MQC = window.matchMedia ? matchMedia('(max-height: 430px)') : { matches: false };
+let compact = MQC.matches;               // the short slide frame: see TWO SIZES at the top
+const PX = new Float64Array(N), PY = new Float64Array(N);
+let LAB = [];                              // LAB[i] = {x, y, w, align} or null
+const css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
+const COL = { g: [col('--g0'), col('--g1'), col('--g2')], ink: col('--ink'), ink3: col('--ink-3'),
+              muted: col('--muted'), bg: col('--bg'), nw: col('--new') };
+const RMIN = 2.8;
+const radius = s => Math.max(RMIN, D.rk * Math.sqrt(s) * RS);
+const labelFont = bold => (bold ? '700 ' : '500 ') + FS + 'px "Space Grotesk", system-ui, sans-serif';
+
+function resize(){
+  const r = stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  W = Math.max(50, Math.floor(r.width)); H = Math.max(50, Math.floor(r.height));
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // The layout box is stretched to the stage; the circles grow with the
+  // smaller of the two stretches, so circles that do not touch in the box
+  // never touch here.
+  compact = MQC.matches;
+  const sx = W / D.w, sy = H / (compact ? D.hc : D.h); RS = clamp(Math.min(sx, sy), 0.6, 1.7);
+  FS = W >= 1000 ? 15 : 13;
+  for (let i = 0; i < N; i++){ PX[i] = (compact ? NODES[i].cx : NODES[i].x) * sx; PY[i] = (compact ? NODES[i].cy : NODES[i].y) * sy; }
+  $('who').placeholder = compact ? 'Find…' : 'Find a character';
+  placeLabels(); draw(); updateUI();
+}
+
+// Labels are placed once, for the finished network, most scenes first: a name
+// goes where it covers no circle and no other name, and a name that finds no
+// such place is left out (it is still there on hover). The places do not
+// change while the network grows, so no label jumps.
+function placeLabels(){
+  LAB = new Array(N).fill(null);
+  const boxes = [], idx = NODES.map((_, i) => i).sort((a, b) => TOT[b] - TOT[a]);
+  ctx.font = labelFont(true);
+  const h = FS + 2;
+  const hitsCircle = (x, y, w, self) => {
+    for (let j = 0; j < N; j++){
+      if (j === self) continue;
+      const r = radius(TOT[j]) + 0.5, cx = clamp(PX[j], x, x + w), cy = clamp(PY[j], y, y + h);
+      if ((PX[j] - cx) * (PX[j] - cx) + (PY[j] - cy) * (PY[j] - cy) < r * r) return true;
+    }
+    return false;
+  };
+  const hitsBox = (x, y, w) => boxes.some(b => x < b.x + b.w + 3 && x + w + 3 > b.x && y < b.y + h && y + h > b.y);
+  for (const i of idx){
+    const must = i === ANAKIN || i === VADER;
+    if (TOT[i] < 9 && !must) continue;
+    const w = ctx.measureText(NODES[i].n).width + 2, r = radius(TOT[i]) + 4, x = PX[i], y = PY[i], d = r * 0.72;
+    const cand = [
+      [x + r, y - h / 2, 'left'], [x - r - w, y - h / 2, 'right'],
+      [x - w / 2, y - r - h + 1, 'center'], [x - w / 2, y + r - 1, 'center'],
+      [x + d, y - d - h + 3, 'left'], [x + d, y + d - 3, 'left'],
+      [x - d - w, y - d - h + 3, 'right'], [x - d - w, y + d - 3, 'right']
+    ];
+    for (const c of cand){
+      if (c[0] < 2 || c[1] < 1 || c[0] + w > W - 2 || c[1] + h > H - 1) continue;
+      if (hitsBox(c[0], c[1], w) || hitsCircle(c[0], c[1], w, i)) continue;
+      boxes.push({x: c[0], y: c[1], w}); LAB[i] = {x: c[0], y: c[1], w}; break;
+    }
+  }
+}
+
+// Who is lit: a character under the pointer first, then a picked one, then
+// the followed pair. Returns null when nothing is.
+function focusSet(){
+  if (hover >= 0) return [hover];
+  if (picked >= 0) return [picked];
+  if (follow) return [ANAKIN, VADER];
+  return null;
+}
+
+function draw(){
+  if (!W) return;
+  compute();
+  ctx.clearRect(0, 0, W, H);
+  const k = stepNow(), frac = p - Math.floor(p), growing = frac > 1e-6 && !reduced;
+  const fN = FIRSTN[order], fL = FIRSTL[order];
+  const F = focusSet(), lit = F ? new Uint8Array(N) : null;       // 2 = in focus, 1 = linked to it
+  if (F){
+    for (let j = 0; j < M; j++){
+      if (curL[j] <= 0.01) continue;
+      const a = LINKS[j][0], b = LINKS[j][1];
+      if (F.indexOf(a) >= 0) lit[b] = Math.max(lit[b], 1);
+      if (F.indexOf(b) >= 0) lit[a] = Math.max(lit[a], 1);
+    }
+    F.forEach(i => { lit[i] = 2; });
+  }
+
+  // links: the ordinary ones first, the new and the lit ones on top
+  ctx.lineCap = 'round';
+  for (let pass = 0; pass < 2; pass++){
+    for (let j = 0; j < M; j++){
+      const v = curL[j]; if (v <= 0.01) continue;
+      const a = LINKS[j][0], b = LINKS[j][1];
+      const isNew = mix >= 1 && k > 0 && fL[j] === k - 1;
+      const isLit = F ? (lit[a] === 2 || lit[b] === 2) : false;
+      const top = F ? isLit : isNew;
+      if ((pass === 1) !== top) continue;
+      let alpha = Math.min(1, v) * (0.13 + 0.5 * Math.sqrt(Math.min(1, v / MAXL)));
+      let colr = '178,196,214';
+      if (F){ if (isLit){ alpha = Math.min(1, v) * (0.5 + 0.45 * Math.sqrt(Math.min(1, v / MAXL))); colr = '255,255,255'; } else alpha *= 0.22; }
+      else if (isNew){ alpha = Math.min(1, alpha * 1.5 + 0.22); colr = '255,255,255'; }
+      ctx.strokeStyle = 'rgba(' + colr + ',' + alpha.toFixed(3) + ')';
+      ctx.lineWidth = Math.max(0.6, (0.45 + 0.5 * Math.sqrt(v)) * RS);
+      ctx.beginPath(); ctx.moveTo(PX[a], PY[a]); ctx.lineTo(PX[b], PY[b]); ctx.stroke();
+    }
+  }
+
+  // characters
+  for (let i = 0; i < N; i++){
+    const s = curS[i], x = PX[i], y = PY[i];
+    const here = Math.min(1, s / 1.5);                              // fades in over its first scene and a half
+    const dim = F && !lit[i] ? 0.2 : 1;
+    if (here < 1){                                                  // not there yet: a faint dot
+      ctx.globalAlpha = (1 - here) * (F && lit[i] === 2 ? 0.9 : 0.3 * dim + 0.02);
+      ctx.fillStyle = F && lit[i] === 2 ? COL.g[NODES[i].g] : COL.muted;
+      ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 6.2832); ctx.fill();
+      if (F && lit[i] === 2){ ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.arc(x, y, 9, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); }
+    }
+    if (here <= 0){ ctx.globalAlpha = 1; continue; }
+    const r = radius(s) * (0.4 + 0.6 * here);
+    const isNew = mix >= 1 && k > 0 && fN[i] === k - 1;
+    if (isNew && growing && dim === 1){                             // a halo that spreads while the film runs
+      ctx.globalAlpha = 0.5 * (1 - frac) * here; ctx.strokeStyle = COL.nw; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, y, r + 4 + 14 * frac, 0, 6.2832); ctx.stroke();
+    }
+    ctx.globalAlpha = here * dim * 0.95;
+    ctx.fillStyle = COL.g[NODES[i].g];
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+    ctx.globalAlpha = here * dim;
+    if (F && lit[i] === 2){ ctx.strokeStyle = COL.nw; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, r + 2.5, 0, 6.2832); ctx.stroke(); }
+    else if (isNew){ ctx.strokeStyle = COL.nw; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, r + 1.6, 0, 6.2832); ctx.stroke(); }
+    else { ctx.strokeStyle = COL.bg; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.stroke(); }
+  }
+  ctx.globalAlpha = 1;
+
+  // names
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+  const h = FS + 2;
+  for (let i = 0; i < N; i++){
+    const L = LAB[i]; if (!L) continue;
+    const here = Math.min(1, curS[i] / 1.5), inF = F && lit[i] === 2;
+    if (here <= 0 && !inF) continue;
+    if (F && !lit[i]) continue;
+    ctx.globalAlpha = inF ? 1 : here * (F ? 0.9 : 1);
+    ctx.font = labelFont(inF || TOT[i] >= 60);
+    ctx.strokeStyle = 'rgba(10,15,21,.88)'; ctx.lineWidth = 3.5;
+    ctx.strokeText(NODES[i].n, L.x + 1, L.y + h / 2);
+    ctx.fillStyle = inF ? COL.nw : (TOT[i] >= 60 ? COL.ink : COL.ink3);
+    ctx.fillText(NODES[i].n, L.x + 1, L.y + h / 2);
+  }
+  ctx.globalAlpha = 1;
+  // a lit character without a fixed label place gets its name beside it
+  if (F) F.forEach(i => {
+    if (LAB[i] || i === hover) return;
+    ctx.font = labelFont(true);
+    const w = ctx.measureText(NODES[i].n).width, r = radius(Math.max(curS[i], 3)) + 6;
+    const x = PX[i] + r + w > W - 2 ? PX[i] - r - w : PX[i] + r;
+    ctx.strokeStyle = 'rgba(10,15,21,.88)'; ctx.lineWidth = 3.5; ctx.strokeText(NODES[i].n, x, PY[i]);
+    ctx.fillStyle = COL.nw; ctx.fillText(NODES[i].n, x, PY[i]);
+  });
+  placeKnob();
+}
+
+// ---- the words and numbers around the picture ---------------------------------------
+const num = FILMS.map(f => f.num);
+const epName = f => 'Episode ' + FILMS[f].num;
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+// what has been seen once the first k films of this order are in
+function seen(k){
+  const ord = ORDERS[order].slice(0, k), sc = new Array(N).fill(0), dg = new Array(N).fill(0);
+  let nl = 0;
+  NODES.forEach((n, i) => { ord.forEach(f => { sc[i] += n.s[f]; }); });
+  LINKS.forEach(l => { if (ord.some(f => l[2][f] > 0)){ nl++; dg[l[0]]++; dg[l[1]]++; } });
+  return { sc, dg, nl, nn: sc.filter(v => v > 0).length };
+}
+function best(arr){                         // the name with the highest value; ties are all named
+  const mx = Math.max.apply(null, arr); if (mx <= 0) return '–';
+  const who = NODES.filter((_, i) => arr[i] === mx).map(n => n.n);
+  return (who.length > 2 ? who.slice(0, 2).join(', ') + ' …' : who.join(', ')) + ' <span>' + mx + '</span>';
+}
+function films(i){ return NODES[i].s.map((v, f) => v > 0 ? num[f] : null).filter(Boolean).join(', '); }
+
+let uiKey = '';
+function updateUI(force){
+  const k = stepNow(), key = [order, k, picked, hover, follow, playing, compact].join('|');
+  if (!force && key === uiKey) return; uiKey = key;
+  const ord = ORDERS[order], S = seen(k), f = k > 0 ? ord[k - 1] : -1;
+
+  $('now').textContent = k === 0 ? 'Before the first film' : 'Film ' + k + ' of ' + NF + ', ' + (order === 'story' ? 'story order' : 'release order');
+  $('film').innerHTML = k === 0 ? 'Nothing on screen yet' : epName(f) + '<br><span>' + FILMS[f].title + ', ' + FILMS[f].year + '</span>';
+  $('fN').innerHTML = S.nn + ' <span>of ' + N + '</span>';
+  $('fL').innerHTML = S.nl + ' <span>of ' + M + '</span>';
+  $('fD').innerHTML = best(S.dg); $('fS').innerHTML = best(S.sc);
+
+  // timeline
+  const segs = $('segs').children;
+  for (let j = 0; j < NF; j++){
+    segs[j].innerHTML = '<b>' + FILMS[ord[j]].num + '</b> ' + FILMS[ord[j]].year;
+    segs[j].className = j < k - 1 || (j === k - 1 && p >= k) ? 'done' : j === k - 1 ? 'cur' : '';
+    if (j === k - 1) segs[j].classList.add('cur');
+  }
+  $('oStory').setAttribute('aria-pressed', order === 'story'); $('oRelease').setAttribute('aria-pressed', order === 'release');
+  $('play').setAttribute('aria-pressed', playing); $('play').textContent = playing ? 'Pause' : (p >= NF ? 'Play again' : 'Play');
+  $('follow').setAttribute('aria-pressed', follow);
+  $('track').setAttribute('aria-valuenow', k);
+  $('track').setAttribute('aria-valuetext', k === 0 ? 'before the first film' : 'after ' + epName(f));
+
+  // the card: the character under the pointer, the picked one, or the followed pair
+  const F = focusSet(), card = $('card');
+  if (!F) card.innerHTML = 'Point at a circle, or tap it, to see who it is and who they speak to.';
+  else card.innerHTML = F.map(i => {
+    const here = S.sc[i] > 0, first = FILMS[ord[FIRSTN[order][i]]];
+    const one = NODES[i].s.filter(v => v > 0).length === 1;
+    return '<div><span class="nm"><i class="sw" style="background:' + COL.g[NODES[i].g] + '"></i>' + NODES[i].n + '</span>' +
+      (F.length > 1 ? ' in ' : '<br>' + (one ? 'Episode ' : 'Episodes ')) + films(i) + '<br>' +
+      (here ? 'Scenes <b>' + S.sc[i] + '</b> of ' + TOT[i] + ', links <b>' + S.dg[i] + '</b> of ' + DEG[i] + (F.length > 1 ? '' : ' so far')
+            : 'Not here yet: first seen in Episode ' + first.num) + '</div>';
+  }).join('');
+
+  // one sentence: what to look at
+  let note;
+  if (follow && hover < 0 && picked < 0){
+    const both = NODES.filter((_, i) => i !== ANAKIN && i !== VADER &&
+      LINKS.some(l => (l[0] === i && l[1] === ANAKIN || l[1] === i && l[0] === ANAKIN) && ord.slice(0, k).some(q => l[2][q] > 0)) &&
+      LINKS.some(l => (l[0] === i && l[1] === VADER || l[1] === i && l[0] === VADER) && ord.slice(0, k).some(q => l[2][q] > 0))).length;
+    note = '<b>Anakin and Darth Vader are two circles.</b> The dataset counts them as two characters, one for each name: a labelling decision, and it changes the picture. ' +
+      (S.sc[ANAKIN] > 0 && S.sc[VADER] > 0 ? plural(both, 'character is', 'characters are') + ' linked to both so far.'
+        : S.sc[ANAKIN] > 0 ? 'So far only Anakin has appeared.' : S.sc[VADER] > 0 ? 'So far only Darth Vader has appeared.' : 'Neither has appeared yet.');
+  } else if (k === 0){
+    note = '<b>Nothing has been said yet.</b> Press Play or drag the marker. The faint dots show where each of the ' + N + ' characters will appear; nobody moves once they are there.';
+  } else {
+    const newN = FIRSTN[order].filter(v => v === k - 1).length, newL = FIRSTL[order].filter(v => v === k - 1).length;
+    const back = NODES.filter((n, i) => n.s[f] > 0 && FIRSTN[order][i] < k - 1).length;
+    note = '<b>' + epName(f) + ', ' + FILMS[f].year + '.</b> Look for the white rings: ' + plural(newN, 'new character', 'new characters') + ' and ' +
+      plural(newL, 'new link', 'new links') + (k > 1 ? ', while ' + (back === 0 ? 'nobody we already know comes back' : plural(back, 'character we already know comes back', 'characters we already know come back')) : '') + '.';
+    if (k === NF) note += ' Both orders end in this same picture; only the way there differs.';
+    else if ((S.sc[ANAKIN] > 0) !== (S.sc[VADER] > 0))
+      note += ' At this point there is ' + (S.sc[VADER] > 0 ? 'a Darth Vader and no Anakin' : 'an Anakin and no Darth Vader') + '.';
+    else if (k >= 2 && ORDERS.story.slice(0, k).every(q => ORDERS.release.slice(0, k).indexOf(q) >= 0))
+      note += ' Both orders have now shown the same ' + k + ' films, so the two pictures match; only the rings differ.';
+    else if (k >= 2) note += ' Switch the order to see how different film ' + k + ' of ' + NF + ' can look.';
+  }
+  if (compact){                              // one line on the slide: the same counts, fewer words
+    if (follow && hover < 0 && picked < 0) note = '<b>Anakin and Darth Vader are two circles:</b> a labelling decision. ' +
+      (S.sc[ANAKIN] > 0 && S.sc[VADER] > 0 ? note.replace(/^.*picture\. /, '').replace('are linked to both so far', 'link to both').replace('is linked to both so far', 'links to both')
+        : S.sc[ANAKIN] > 0 ? 'Only Anakin so far.' : S.sc[VADER] > 0 ? 'Only Darth Vader so far.' : 'Neither yet.');
+    else if (k === 0) note = '<b>Nothing yet.</b> Press Play or drag the marker. The faint dots are the ' + N + ' characters to come.';
+    else {
+      const newN = FIRSTN[order].filter(v => v === k - 1).length, newL = FIRSTL[order].filter(v => v === k - 1).length;
+      const back = NODES.filter((n, i) => n.s[f] > 0 && FIRSTN[order][i] < k - 1).length;
+      note = '<b>' + epName(f) + ', ' + FILMS[f].year + '.</b> White rings: ' + plural(newN, 'new character', 'new characters') + ', ' +
+        plural(newL, 'new link', 'new links') + (k > 1 ? '; ' + back + ' we know come back' : '') + '.' +
+        (k === NF ? ' Both orders end here.' : (S.sc[ANAKIN] > 0) !== (S.sc[VADER] > 0) ? (S.sc[VADER] > 0 ? ' No Anakin yet.' : ' No Darth Vader yet.') : '');
+    }
+  }
+  $('note').innerHTML = note;
+}
+function placeKnob(){
+  const pc = (p / NF * 100).toFixed(2) + '%';
+  $('knob').style.left = pc; $('fill').style.width = pc;
+}
+
+// ---- movement ------------------------------------------------------------------------
+function kick(){ if (!raf){ last = null; raf = requestAnimationFrame(frame); } }
+function frame(now){
+  const dt = last === null ? 16 : clamp(now - last, 0, 64); last = now;
+  if (mix < 1) mix = reduced ? 1 : Math.min(1, mix + dt / MIX_MS);
+  if (p !== target){
+    const stepBy = reduced ? Infinity : dt * rate;
+    if (Math.abs(target - p) <= stepBy){ p = target; if (playing) holdUntil = now + (reduced ? JUMP_HOLD_MS : HOLD_MS); }
+    else p += Math.sign(target - p) * stepBy;
+  } else if (playing){
+    if (p >= NF){ playing = false; }
+    else if (now >= holdUntil){ target = Math.floor(p + 1e-9) + 1; rate = 1 / FILM_MS; }
+  }
+  draw(); updateUI(); setHash();
+  raf = (p !== target || playing || mix < 1) ? requestAnimationFrame(frame) : null;
+}
+function setHash(){
+  if (p === Math.round(p) && history.replaceState && location.hash !== '#' + p)
+    try { history.replaceState(null, '', location.pathname + location.search + '#' + p); } catch (e) {}
+}
+function goTo(v, ms){                       // move to a whole number of films
+  playing = false; target = clamp(v, 0, NF);
+  rate = Math.max(1, Math.abs(target - p)) / (ms || STEP_MS);     // several films at once: still one move
+  updateUI(true); kick();
+}
+function stepBy(dir){
+  const whole = Math.abs(p - Math.round(p)) < 1e-6;
+  goTo(dir > 0 ? (whole ? Math.round(p) + 1 : Math.ceil(p)) : (whole ? Math.round(p) - 1 : Math.floor(p)));
+}
+function togglePlay(){
+  if (playing){ playing = false; target = p; }
+  else { if (p >= NF){ p = target = 0; } playing = true; holdUntil = 0; target = p; }
+  updateUI(true); kick();
+}
+function setOrder(key){
+  if (key === order) return;
+  prevOrder = order; order = key; mix = reduced ? 1 : 0;
+  updateUI(true); kick();
+}
+function pick(i){ picked = i; $('who').value = i >= 0 ? NODES[i].n : ''; if (hover < 0) showTip(-1); updateUI(true); draw(); }
+
+// ---- controls ------------------------------------------------------------------------
+$('play').addEventListener('click', togglePlay);
+$('prev').addEventListener('click', () => stepBy(-1));
+$('next').addEventListener('click', () => stepBy(1));
+$('oStory').addEventListener('click', () => setOrder('story'));
+$('oRelease').addEventListener('click', () => setOrder('release'));
+$('follow').addEventListener('click', () => { follow = !follow; if (follow) pick(-1); updateUI(true); draw(); });
+$('clear').addEventListener('click', () => { follow = false; pick(-1); });
+$('who').addEventListener('input', e => {
+  const v = e.target.value.trim().toLowerCase(); if (!v) { picked = -1; updateUI(true); draw(); return; }
+  const i = NODES.findIndex(n => n.n.toLowerCase() === v);
+  if (i >= 0){ picked = i; updateUI(true); draw(); }
+});
+$('who').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const v = e.target.value.trim().toLowerCase(); if (!v) return;
+  let i = NODES.findIndex(n => n.n.toLowerCase() === v);
+  if (i < 0){ const m = NODES.map((n, j) => j).filter(j => NODES[j].n.toLowerCase().indexOf(v) >= 0).sort((a, b) => TOT[b] - TOT[a]); i = m.length ? m[0] : -1; }
+  if (i >= 0){ pick(i); e.target.blur(); }
+});
+NODES.map(n => n.n).sort().forEach(n => { const o = document.createElement('option'); o.value = n; $('names').appendChild(o); });
+
+// the timeline: drag anywhere on it
+const track = $('track');
+function scrub(e){
+  const r = track.getBoundingClientRect();
+  p = target = clamp((e.clientX - r.left) / r.width, 0, 1) * NF; playing = false;
+  draw(); updateUI();
+}
+track.addEventListener('pointerdown', e => { dragging = true; try { track.setPointerCapture(e.pointerId); } catch (x) {} scrub(e); e.preventDefault(); });
+track.addEventListener('pointermove', e => { if (dragging) scrub(e); });
+const endDrag = () => {
+  if (!dragging) return; dragging = false;
+  if (Math.abs(p - Math.round(p)) < 0.08){ p = target = Math.round(p); }     // close to a film's end: rest there
+  draw(); updateUI(true); setHash();
+};
+track.addEventListener('pointerup', endDrag); track.addEventListener('pointercancel', endDrag);
+
+// the picture: point, tap, click
+function nodeAt(e){
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const slack = e.pointerType === 'touch' ? 14 : 6;
+  let bestI = -1, bestD = Infinity;
+  for (let i = 0; i < N; i++){
+    if (curS[i] <= 0) continue;
+    const d = Math.hypot(PX[i] - x, PY[i] - y), reach = Math.max(radius(curS[i]) + slack, 9);
+    if (d <= reach && d - radius(curS[i]) < bestD){ bestD = d - radius(curS[i]); bestI = i; }
+  }
+  return bestI;
+}
+function showTip(i){
+  if (i < 0){ tip.style.display = 'none'; return; }
+  tip.innerHTML = '<b>' + NODES[i].n + '</b> <span>' + Math.round(curS[i]) + ' scenes so far</span>';
+  tip.style.display = 'block';
+  const tw = tip.offsetWidth, th = tip.offsetHeight, r = radius(curS[i]);
+  tip.style.left = clamp(PX[i] - tw / 2, 2, W - tw - 2) + 'px';
+  tip.style.top = (PY[i] - r - th - 8 < 2 ? PY[i] + r + 8 : PY[i] - r - th - 8) + 'px';
+}
+cv.addEventListener('pointermove', e => {
+  if (e.pointerType === 'touch') return;
+  const i = nodeAt(e); cv.style.cursor = i >= 0 ? 'pointer' : 'default';
+  if (i !== hover){ hover = i; showTip(i); updateUI(true); draw(); }
+});
+cv.addEventListener('pointerleave', () => { if (hover >= 0){ hover = -1; showTip(-1); updateUI(true); draw(); } });
+cv.addEventListener('pointerdown', e => {                         // a click or tap picks; on empty space it lets go
+  const i = nodeAt(e);
+  if (i >= 0){ follow = false; pick(i === picked ? -1 : i); }
+  else if (picked >= 0) pick(-1);
+});
+
+document.addEventListener('keydown', e => {
+  if (e.target === $('who')){ if (e.key === 'Escape'){ pick(-1); e.target.blur(); } return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === ' ' || e.key === 'Spacebar'){ e.preventDefault(); togglePlay(); }
+  else if (e.key === 'ArrowRight'){ e.preventDefault(); stepBy(1); }
+  else if (e.key === 'ArrowLeft'){ e.preventDefault(); stepBy(-1); }
+  else if (e.key === 'Home'){ e.preventDefault(); goTo(0); }
+  else if (e.key === 'End'){ e.preventDefault(); goTo(NF); }
+  else if (e.key === 'Escape'){ follow = false; pick(-1); }
+});
+// Space is always play / pause, also when a button has the focus.
+document.addEventListener('keyup', e => { if (e.key === ' ' && e.target.tagName === 'BUTTON') e.preventDefault(); });
+
+// ---- start ----------------------------------------------------------------------------
+(function(){
+  const segs = $('segs');
+  for (let j = 0; j < NF; j++){
+    segs.appendChild(document.createElement('div'));
+    if (j > 0){ const t = document.createElement('div'); t.className = 'tick'; t.style.left = 'calc(' + (j / NF * 100) + '% - 1px)'; track.insertBefore(t, segs); }
+  }
+  const sw = D.groups.map((g, i) => '<span><i class="sw" style="background:' + COL.g[i] + '"></i>' + g.replace(/^Episodes? /, '').replace(' to ', '–') + '</span>').join('');
+  $('legend').innerHTML = 'Colour: where most of their scenes are<br>' + sw + '<span><i class="ring"></i>new in this film</span>';
+  $('legend2').innerHTML = '<span>Most scenes in</span>' + sw + '<span><i class="ring"></i>new</span>';
+  if (MQC.addEventListener) MQC.addEventListener('change', () => { resize(); updateUI(true); });
+  const h = location.hash.replace('#', '');
+  if (/^\d+$/.test(h)) p = clamp(+h, 0, NF);
+  if (Q.has('at')) p = clamp(parseFloat(Q.get('at')) || 0, 0, 1) * NF;
+  target = p;
+  if (Q.has('follow')) follow = true;
+  if (Q.has('who')){
+    const v = Q.get('who').toLowerCase(), i = NODES.findIndex(n => n.n.toLowerCase() === v || n.id.toLowerCase() === v);
+    if (i >= 0){ picked = i; $('who').value = NODES[i].n; }
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
+  resize(); updateUI(true);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { placeLabels(); draw(); });
+  if (Q.has('play')) togglePlay();
+})();
+</script>
+</body>
+</html>

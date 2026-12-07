@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draw it first</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+  /* ==========================================================================
+     Week 7, for the website — DRAW IT FIRST.
+
+     After "You Draw It" in The New York Times (The Upshot, 2015 onwards): the
+     reader draws the line before the chart shows it. The idea is theirs; the
+     page, the code and the five curves are ours.
+
+     What it is. Five rounds. Each shows an empty chart with the start of a
+     line and a question. The visitor drags across the chart to draw the rest,
+     then presses "Show the data": the real line draws itself over the guess,
+     with a 95% band in the two rounds that are means from a survey. The page
+     then says how far off the guess was on average and prints one sentence the
+     data supports. After round five, all five charts sit side by side.
+
+     Why it belongs to week 7. Week 7 is about what a reader meets first. Here
+     the reader's own guess comes first, and the data second, so the gap
+     between the two is the thing they look at.
+
+     Unlike the lecture explainers this one is a page of its own: it is linked
+     from the week 7 page and opened in a tab, not iframed in a deck. It keeps
+     nothing. Guesses live in the page until it is closed, and nobody else
+     sees them.
+
+     Data. data.js is written by R/build-week07-draw.R from datasets in
+     data/raw/. Every point, band and sentence comes from there; change the
+     rounds in that script, not here.
+
+     How the drawing works. The x axis has one stop per data point from the
+     given part onwards. Dragging sets the guess at the stop nearest the
+     pointer and fills in any stops the pointer jumped over in a straight
+     line. "Show the data" unlocks once every stop has a value. The error
+     printed afterwards is the mean absolute difference between guess and data
+     over those stops, in the units of the y axis.
+
+     URL parameters: ?dark for the dark ground; #1 to #5 open a round;
+     ?demo fills in a straight-line guess and reveals at once (fallback.png is
+     ?demo#1); ?demo=all jumps to the overview.
+     With prefers-reduced-motion the real line appears without drawing itself.
+     Philipp, 2026-11-24.
+     ========================================================================== */
+  :root{
+    --ink:#1a1a17; --ink-2:#3a3a34; --ink-3:#5a5a52; --muted:#6f6f66;
+    --hair:#e7e3d9; --border:#d9d4c7; --surface:#ffffff; --paper:#faf8f4;
+    --accent:#1e7c50; --band:rgba(30,124,80,.16); --guess:#1f78b4; --on-accent:#ffffff;
+    --font:"Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  body.dark{
+    --ink:#e7ebea; --ink-2:#ccd8d6; --ink-3:#a2c5c0; --muted:#8ab5ae;
+    --hair:#184d47; --border:#2a665f; --surface:#003732; --paper:#002a26;
+    --accent:#63ba8a; --band:rgba(99,186,138,.22); --guess:#7cc4f0; --on-accent:#002a26;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:var(--font); background:var(--paper); color:var(--ink);
+       -webkit-tap-highlight-color:transparent; line-height:1.45}
+  .wrap{max-width:920px; margin:0 auto; padding:22px 16px 40px}
+  .top{display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap}
+  .kick{font-size:13px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--accent)}
+  .back{font-size:14px; color:var(--ink-3)}
+  a{color:var(--accent)}
+  h1{font-size:clamp(21px, 3.4vw, 30px); line-height:1.2; margin:8px 0 4px; font-weight:700; text-wrap:balance}
+  .how{font-size:16px; color:var(--ink-3); margin:0 0 12px; min-height:1.45em}
+
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:10px 8px 4px}
+  svg{display:block; width:100%; touch-action:none; user-select:none; -webkit-user-select:none}
+  svg.draw{cursor:crosshair}
+  .tick{font-size:13px; fill:var(--muted)}
+  .axl{font-size:13px; fill:var(--ink-3)}
+  .grid{stroke:var(--hair); stroke-width:1}
+  .given{fill:none; stroke:var(--ink); stroke-width:3; stroke-linejoin:round; stroke-linecap:round}
+  .truth{fill:none; stroke:var(--accent); stroke-width:3.5; stroke-linejoin:round; stroke-linecap:round}
+  .band{fill:var(--band); stroke:none}
+  .guess{fill:none; stroke:var(--guess); stroke-width:3; stroke-linejoin:round; stroke-linecap:round; stroke-dasharray:1 7}
+  .guess.done{stroke-dasharray:none; opacity:.85}
+  .todo{fill:var(--guess); opacity:.07}
+  .dot{fill:var(--ink)}
+  .lab{font-size:14px; font-weight:700}
+  .lab.t{fill:var(--accent)} .lab.g{fill:var(--guess)}
+  .hint{font-size:14px; font-weight:500; fill:var(--guess)}
+  .halo{paint-order:stroke; stroke:var(--surface); stroke-width:4px; stroke-linejoin:round}
+
+  .bar{display:flex; gap:8px; align-items:center; margin:12px 0 0; flex-wrap:wrap}
+  .bar .gap{flex:1 1 auto}
+  button{font:inherit; font-size:15px; font-weight:500; color:var(--ink-2); background:var(--surface);
+         border:1px solid var(--border); border-radius:7px; padding:8px 15px; cursor:pointer; line-height:1.3}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  button.main{background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:700}
+  button:disabled{opacity:.45; cursor:default}
+  .steps{font-size:14px; color:var(--muted); font-variant-numeric:tabular-nums}
+
+  .out{margin:14px 0 0; min-height:118px}
+  .out p{margin:0 0 6px; font-size:16px; color:var(--ink-2); max-width:70ch}
+  .out .score{font-size:18px; font-weight:700; color:var(--ink)}
+  .out .src{font-size:13px; color:var(--muted)}
+  .key{display:inline-block; width:22px; height:0; border-top:3px solid; vertical-align:middle; margin:0 5px 2px 0}
+  .key.g{border-color:var(--guess)} .key.t{border-color:var(--accent)}
+
+  .all{display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:12px}
+  .mini{background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:10px 10px 8px; cursor:pointer; text-align:left; display:block; width:100%}
+  .mini h2{font-size:15px; margin:0 0 2px; font-weight:700; color:var(--ink)}
+  .mini p{font-size:14px; margin:0 0 4px; color:var(--ink-3); font-weight:400; min-height:2.9em}
+  .mini svg{touch-action:auto}
+  .foot{margin-top:26px; font-size:13px; color:var(--muted); max-width:75ch}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <span class="kick" id="kick">Draw it first</span>
+    <a class="back" href="../../weeks/week-07.html">Back to week 7</a>
+  </div>
+  <h1 id="q"></h1>
+  <p class="how" id="how"></p>
+
+  <div id="round">
+    <div class="card"><svg id="chart" role="img" aria-labelledby="q"></svg></div>
+    <div class="bar">
+      <button id="clear">Start again</button>
+      <button id="reveal" class="main" disabled>Show the data</button>
+      <button id="skip">Skip the drawing</button>
+      <span class="gap"></span>
+      <span class="steps" id="steps"></span>
+      <button id="prev">Back</button>
+      <button id="next">Next</button>
+    </div>
+    <div class="out" id="out" aria-live="polite"></div>
+  </div>
+
+  <div id="overview" hidden>
+    <div class="all" id="all"></div>
+    <div class="bar">
+      <button id="again" class="main">Draw all five again</button>
+    </div>
+  </div>
+
+  <p class="foot">
+    The idea of drawing a line before seeing it comes from “You Draw It” in The New York Times.
+    This page keeps nothing: your lines stay in this tab and are gone when you close it.
+    The data is the course's own, and the numbers are computed in R.
+  </p>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function(){
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var Q = new URLSearchParams(location.search);
+  if (Q.has("dark")) document.body.classList.add("dark");
+  var STILL = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var R = window.DRAW, N = R.length;
+  var $ = function(id){ return document.getElementById(id); };
+
+  // state per round: stops (indices into pts from the given x on), guess per stop, revealed?
+  var S = R.map(function(r){
+    var first = 0;
+    r.pts.forEach(function(p, i){ if (p[0] <= r.given) first = i; });
+    return { first:first, g:new Array(r.pts.length - first).fill(null), shown:false, skipped:false };
+  });
+  S.forEach(function(s, k){ s.g[0] = R[k].pts[s.first][1]; });
+  var cur = 0, raf = 0;
+
+  function el(tag, attrs, parent, text){
+    var e = document.createElementNS(NS, tag);
+    for (var a in attrs) e.setAttribute(a, attrs[a]);
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function fmt(r, v, dec){
+    return r.prefix + v.toFixed(dec == null ? r.dec : dec) + r.suffix;
+  }
+  function complete(s){ return s.g.every(function(v){ return v != null; }); }
+  function error(k){
+    var r = R[k], s = S[k], sum = 0, n = 0;
+    for (var i = 1; i < s.g.length; i++){ sum += Math.abs(s.g[i] - r.pts[s.first + i][1]); n++; }
+    return sum / n;
+  }
+
+  // ---- one chart: geometry + static layers. Used at full size and small. ----
+  function frame(svg, k, W, H, small){
+    var r = R[k];
+    var m = small ? {l:44, r:10, t:8, b:22} : {l:52, r:W < 560 ? 44 : 64, t:34, b:r.xlab ? 50 : 32};
+    var x0 = r.pts[0][0], x1 = r.pts[r.pts.length - 1][0];
+    var f = {
+      W:W, H:H, m:m,
+      x:function(v){ return m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r); },
+      y:function(v){ return H - m.b - (v - r.ylim[0]) / (r.ylim[1] - r.ylim[0]) * (H - m.t - m.b); },
+      yinv:function(py){ return r.ylim[0] + (H - m.b - py) / (H - m.t - m.b) * (r.ylim[1] - r.ylim[0]); }
+    };
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("height", H);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    r.yticks.forEach(function(t, i){
+      if (small && i % 2) return;
+      el("line", {class:"grid", x1:m.l, x2:W - m.r, y1:f.y(t), y2:f.y(t)}, svg);
+      el("text", {class:"tick", x:m.l - 7, y:f.y(t) + 4.5, "text-anchor":"end"}, svg, fmt(r, t, 0));
+    });
+    var xt = small ? [x0, x1] : r.xticks;
+    if (!small && W < 560) xt = xt.filter(function(_, i){ return i % 2 === 0; });
+    xt.forEach(function(t){
+      var anchor = small ? (t === x0 ? "start" : "end") : "middle";
+      el("text", {class:"tick", x:f.x(t), y:H - m.b + 18, "text-anchor":anchor}, svg, t);
+    });
+    if (!small){
+      el("text", {class:"axl", x:8, y:16}, svg, r.ylab);
+      if (r.xlab) el("text", {class:"axl", x:(m.l + W - m.r) / 2, y:H - 8, "text-anchor":"middle"}, svg, r.xlab);
+    }
+    return f;
+  }
+  function path(f, xy){
+    return xy.map(function(p, i){ return (i ? "L" : "M") + f.x(p[0]).toFixed(1) + " " + f.y(p[1]).toFixed(1); }).join("");
+  }
+  function guessPath(f, k){
+    var r = R[k], s = S[k], d = "", pen = false;
+    s.g.forEach(function(v, i){
+      if (v == null){ pen = false; return; }
+      d += (pen ? "L" : "M") + f.x(r.pts[s.first + i][0]).toFixed(1) + " " + f.y(v).toFixed(1);
+      pen = true;
+    });
+    return d;
+  }
+  function truthLayers(svg, f, k, id){
+    var r = R[k], s = S[k], rest = r.pts.slice(s.first);
+    var clip = el("clipPath", {id:id}, svg);
+    var rect = el("rect", {x:f.x(r.given) - 3, y:0, width:0, height:f.H}, clip);
+    var g = el("g", {"clip-path":"url(#" + id + ")"}, svg);
+    if (rest[0].length > 2){
+      var up = rest.map(function(p){ return [p[0], p[3]]; });
+      var dn = rest.map(function(p){ return [p[0], p[2]]; }).reverse();
+      el("path", {class:"band", d:path(f, up) + path(f, dn).replace("M", "L") + "Z"}, g);
+    }
+    el("path", {class:"truth", d:path(f, rest)}, g);
+    return rect;
+  }
+
+  // ---- the round on screen ----
+  var F, gPath, clipRect, todo, hint, endLabs;
+  function draw(){
+    cancelAnimationFrame(raf);
+    var r = R[cur], s = S[cur], svg = $("chart");
+    var W = Math.max(300, svg.parentNode.clientWidth - 16);
+    var H = Math.round(Math.max(290, Math.min(470, W * 0.54)));
+    F = frame(svg, cur, W, H, false);
+    svg.setAttribute("class", s.shown ? "" : "draw");
+
+    todo = el("rect", {class:"todo", y:F.m.t, height:H - F.m.t - F.m.b}, svg);
+    clipRect = truthLayers(svg, F, cur, "clip");
+    gPath = el("path", {class:"guess"}, svg);
+    el("path", {class:"given", d:path(F, r.pts.slice(0, s.first + 1))}, svg);
+    var gp = r.pts[s.first];
+    el("circle", {class:"dot", cx:F.x(gp[0]), cy:F.y(gp[1]), r:5}, svg);
+    el("text", {class:"lab halo", x:F.x(gp[0]) + 9, y:F.y(gp[1]) - 11, fill:"var(--ink)"}, svg, fmt(r, gp[1]));
+    hint = el("text", {class:"hint halo", x:F.x(gp[0]) + 14, y:F.y(gp[1]) + 26}, svg, "Drag from here to the right edge");
+    endLabs = el("g", {}, svg);
+    refresh();
+    if (s.shown) showTruth(false);
+  }
+  function refresh(){
+    var r = R[cur], s = S[cur];
+    gPath.setAttribute("d", guessPath(F, cur));
+    gPath.setAttribute("class", "guess" + (s.shown ? " done" : ""));
+    var drawn = s.g.some(function(v, i){ return i > 0 && v != null; });
+    hint.setAttribute("visibility", drawn || s.shown ? "hidden" : "visible");
+    // tint the part still to draw
+    var i = 0; while (i < s.g.length && s.g[i] != null) i++;
+    if (i >= s.g.length || s.shown) todo.setAttribute("width", 0);
+    else {
+      var xa = F.x(r.pts[s.first + i - 1][0]);
+      todo.setAttribute("x", xa); todo.setAttribute("width", F.W - F.m.r - xa);
+    }
+    $("reveal").disabled = !complete(s) || s.shown;
+    $("reveal").hidden = s.shown;
+    $("skip").hidden = s.shown || complete(s);
+    $("clear").disabled = !drawn && !s.shown;
+    $("next").textContent = cur === N - 1 ? "See all five" : "Next";
+    $("next").className = s.shown ? "main" : "";
+    $("prev").disabled = cur === 0;
+    $("steps").textContent = (cur + 1) + " of " + N;
+    $("kick").textContent = "Draw it first · " + r.topic;
+    $("q").textContent = r.question;
+    $("how").textContent = s.shown ? "" :
+      complete(s) ? "Happy with your line? Draw over it to change it, or show the data." :
+      "The line starts in " + (r.xlab ? "at " + r.xlab.split(" ")[0] + " " : "") + r.given +
+      ". Draw where you think it goes.";
+    if (!s.shown) $("out").innerHTML = "";
+  }
+  function showTruth(animate){
+    var r = R[cur], s = S[cur];
+    s.shown = true;
+    refresh();
+    $("chart").setAttribute("class", "");
+    var x0 = F.x(r.given) - 3, full = F.W - x0;
+    function finish(){
+      clipRect.setAttribute("width", full);
+      var last = r.pts[r.pts.length - 1], gl = s.g[s.g.length - 1];
+      var yt = F.y(last[1]), yg = gl == null ? null : F.y(gl);
+      if (yg != null && Math.abs(yt - yg) < 17) yg = yt + (yg >= yt ? 17 : -17);
+      var x = F.W - F.m.r + 6;
+      el("text", {class:"lab t", x:x, y:yt + 5}, endLabs, fmt(r, last[1]));
+      if (yg != null) el("text", {class:"lab g", x:x, y:yg + 5}, endLabs, fmt(r, gl));
+      var html = "";
+      if (s.skipped) html += '<p class="score"><span class="key t"></span>The data.</p>';
+      else html += '<p class="score">On average your line was ' + error(cur).toFixed(1) + " " + r.unit +
+                   ' away from the data.</p><p><span class="key g"></span>your line &nbsp; <span class="key t"></span>the data' +
+                   (r.pts[0].length > 2 ? ", with a 95% interval" : "") + "</p>";
+      html += "<p>" + r.record + '</p><p class="src">Source: ' + r.source + "</p>";
+      $("out").innerHTML = html;
+    }
+    if (!animate || STILL){ finish(); return; }
+    var t0 = null, dur = 1700;
+    (function step(t){
+      if (t0 == null) t0 = t;
+      var p = Math.min(1, (t - t0) / dur);
+      clipRect.setAttribute("width", full * (1 - Math.pow(1 - p, 2)));
+      if (p < 1) raf = requestAnimationFrame(step); else finish();
+    })(performance.now());
+  }
+
+  // ---- drawing with the pointer ----
+  var lastStop = null;
+  function stopAt(evt){
+    var r = R[cur], s = S[cur], svg = $("chart");
+    var pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY;
+    var p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    var best = 1, bd = Infinity;
+    for (var i = 1; i < s.g.length; i++){
+      var d = Math.abs(F.x(r.pts[s.first + i][0]) - p.x);
+      if (d < bd){ bd = d; best = i; }
+    }
+    var v = Math.max(r.ylim[0], Math.min(r.ylim[1], F.yinv(p.y)));
+    return { i:best, v:v };
+  }
+  function put(evt){
+    var s = S[cur], h = stopAt(evt);
+    // a pointer that starts beyond the drawn part continues from the last drawn stop
+    var from = lastStop;
+    if (from == null){
+      var j = h.i - 1; while (j > 0 && s.g[j] == null) j--;
+      from = { i:j, v:s.g[j] };
+    }
+    var a = Math.min(from.i, h.i), b = Math.max(from.i, h.i);
+    for (var i = a; i <= b; i++){
+      if (i === 0) continue;
+      var t = h.i === from.i ? 1 : (i - from.i) / (h.i - from.i);
+      s.g[i] = from.v + (h.v - from.v) * t;
+    }
+    lastStop = h;
+    refresh();
+  }
+  var svg = $("chart"), down = false;
+  svg.addEventListener("pointerdown", function(e){
+    if (S[cur].shown) return;
+    down = true; lastStop = null;
+    try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+    put(e); e.preventDefault();
+  });
+  svg.addEventListener("pointermove", function(e){ if (down && !S[cur].shown){ put(e); e.preventDefault(); } });
+  ["pointerup", "pointercancel"].forEach(function(n){
+    svg.addEventListener(n, function(){ down = false; lastStop = null; });
+  });
+
+  // ---- buttons ----
+  function reset(k){
+    var s = S[k]; s.shown = false; s.skipped = false;
+    for (var i = 1; i < s.g.length; i++) s.g[i] = null;
+  }
+  function go(k){
+    cur = k;
+    $("round").hidden = false; $("overview").hidden = true;
+    history.replaceState(null, "", location.pathname + location.search + "#" + (k + 1));
+    draw();
+  }
+  $("clear").onclick = function(){ reset(cur); draw(); };
+  $("reveal").onclick = function(){ showTruth(true); };
+  $("skip").onclick = function(){ reset(cur); S[cur].skipped = true; draw(); showTruth(true); };
+  $("prev").onclick = function(){ if (cur > 0) go(cur - 1); };
+  $("next").onclick = function(){ if (cur < N - 1) go(cur + 1); else overview(); };
+  $("again").onclick = function(){ for (var k = 0; k < N; k++) reset(k); go(0); };
+
+  // ---- all five side by side ----
+  function overview(){
+    cancelAnimationFrame(raf);
+    $("round").hidden = true; $("overview").hidden = false;
+    $("kick").textContent = "Draw it first · all five";
+    $("q").textContent = "Your five lines and the data";
+    $("how").textContent = "Blue is your line, green is the data. Choose a chart to open it again.";
+    history.replaceState(null, "", location.pathname + location.search + "#all");
+    var all = $("all"); all.innerHTML = "";
+    R.forEach(function(r, k){
+      var s = S[k], b = document.createElement("button");
+      b.className = "mini";
+      var drew = complete(s) && !s.skipped;
+      b.innerHTML = "<h2>" + r.topic + "</h2><p>" +
+        (drew ? "off by " + error(k).toFixed(1) + " " + r.unit + " on average" : "not drawn") + "</p>";
+      var sv = document.createElementNS(NS, "svg");
+      b.appendChild(sv); all.appendChild(b);
+      var f = frame(sv, k, 280, 150, true);
+      var rect = truthLayers(sv, f, k, "clip" + k);
+      rect.setAttribute("width", 280);
+      if (drew) el("path", {class:"guess done", d:guessPath(f, k), "stroke-width":2.5}, sv);
+      el("path", {class:"given", d:path(f, r.pts.slice(0, s.first + 1)), "stroke-width":2.5}, sv);
+      b.onclick = function(){ go(k); };
+    });
+  }
+
+  // ---- start ----
+  function demo(k){
+    var r = R[k], s = S[k], a = s.g[0], last = r.pts[r.pts.length - 1][1];
+    var b = a + (last - a) * 0.35 + (r.ylim[1] - r.ylim[0]) * 0.06;
+    for (var i = 1; i < s.g.length; i++) s.g[i] = a + (b - a) * i / (s.g.length - 1);
+    s.shown = true;
+  }
+  var h = location.hash.replace("#", "");
+  var start = Math.max(0, Math.min(N - 1, (parseInt(h, 10) || 1) - 1));
+  if (Q.has("demo")){
+    if (Q.get("demo") === "all"){ for (var k = 0; k < N; k++) demo(k); }
+    else demo(start);
+  }
+  if (Q.get("demo") === "all" || h === "all" && S.some(function(s){ return s.shown; })) overview();
+  else go(start);
+  var rz = 0;
+  window.addEventListener("resize", function(){
+    clearTimeout(rz); rz = setTimeout(function(){ if (!$("round").hidden) draw(); }, 120);
+  });
+})();
+</script>
+</body>
+</html>

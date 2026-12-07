@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>
+/* Inside a lecture deck this page fills a slide. A click here moves the
+   keyboard into this page, and the deck would then be stuck. So when the page
+   is embedded, the keys a deck is driven with go back to the deck; this page
+   is then driven with the mouse. In a text box, typing is left alone: only
+   Page Up and Page Down (a clicker's keys) go to the deck, and the arrows too
+   while the box is empty. Opened on its own, the page keeps all its keys. */
+(function () {
+  if (window.parent === window) return;
+  var KEYS = { ArrowRight: "next", ArrowDown: "next", PageDown: "next", " ": "next",
+               ArrowLeft: "prev", ArrowUp: "prev", PageUp: "prev" };
+  window.addEventListener("keydown", function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || !KEYS[e.key]) return;
+    var t = e.target, tag = t && t.tagName;
+    var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable);
+    if (typing) {
+      var page = e.key === "PageDown" || e.key === "PageUp";
+      var arrow = e.key === "ArrowRight" || e.key === "ArrowLeft";
+      if (!(page || (arrow && tag === "INPUT" && !t.value))) return;
+    }
+    e.preventDefault(); e.stopImmediatePropagation();
+    window.parent.postMessage({ dsvarDeck: KEYS[e.key] }, "*");
+  }, true);
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outbreak</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+  /* ==========================================================================
+     Week 7 lecture explainer — AN OUTBREAK YOU WATCH, THEN COMPARE.
+
+     An original simulation in the spirit of Harry Stevens, "Why outbreaks like
+     coronavirus spread exponentially, and how to 'flatten the curve'", The
+     Washington Post, 14 March 2020. The lecture shows that article as a still
+     on the slide before. The idea (bouncing dots, three states, a chart that
+     fills in) is his; the layout, colours, code and numbers here are ours.
+     The dots are not data.
+
+     What it is. A box of 200 dots that move in straight lines and bounce off
+     the walls and off each other. One dot starts sick. A sick dot that touches
+     a healthy one makes it sick. A sick dot gets well after a fixed time and
+     cannot catch it again. Beside the box, a stacked area chart of healthy /
+     sick / recovered fills in from left to right; the part of the time axis
+     that has not happened yet stays empty. Every run has the same length, so
+     every chart has the same x axis.
+
+     The room chooses BEFORE the run how many dots may move (everyone, one in
+     four, one in eight) and says what the curve will look like. A dot that
+     stands still can still be infected by a moving sick dot that touches it.
+
+     Why it is in week 7. An animation is evidence of a different kind from a
+     finished chart: you watch the thing happen, and you believe the curve
+     because you saw each dot turn. Its order is also an argument. The reader
+     is made to guess first and see second, and cannot skip ahead.
+
+     Why the finished runs are kept as small multiples. What the animation
+     cannot do is compare. Once a run is over it is gone, and setting two runs
+     against each other from memory is hard. Robertson, Fernandez, Fisher, Lee
+     and Stasko (2008, "Effectiveness of animation in trend visualization")
+     found animation worse than small multiples for comparing trends, though
+     people liked it more. So each finished chart is kept as a small panel,
+     one per setting, on the same axes, labelled with its peak. At the end the
+     room has both: the three runs it watched and the three peaks side by side.
+
+     Parameters (see SIM and SETTINGS in the script):
+       box 500 x 400 units, 200 dots of radius 4, speed 1.5 units per step,
+       60 steps per second, a run is 1320 steps (22 s at normal speed),
+       a sick dot gets well after 240 steps (4 s).
+       Seeds: everyone moves 2, one in four 17, one in eight 8. They were picked
+       from a sweep of seeds 1 to 20 so that the three peaks step down and
+       come later, and no run stops at the first dot.
+       A run ends early once nobody is sick; the rest of its chart is flat.
+     Random numbers are seeded (the LCG used in the other explainers) so each
+     setting gives the same run every time in front of a room. The numbers each
+     seed gives are listed next to SETTINGS.
+
+     Controls. Buttons only: a click on empty space does nothing. Keys 1 / 2 / 3
+     choose the setting, Enter or Space runs it.
+     URL parameters: ?dark / ?light for the ground; ?auto=1|2|3 starts that
+     setting at once; ?auto=N&at=0.4 jumps to 40% of that run and holds (for
+     screenshots); ?done computes all three runs at once and shows the final
+     state (this is fallback.png); ?fast starts with x3 speed on.
+     With prefers-reduced-motion, Run computes the run without drawing the
+     movement and shows the finished chart at once.
+
+     The simulation step is a pure function between the SIM-BEGIN and SIM-END
+     markers so that it can be run headless in node to check the numbers.
+     Philipp, 2026-11-24.
+     ========================================================================== */
+  :root{
+    --ink:#1a1a17; --ink-2:#3a3a34; --ink-3:#5a5a52; --muted:#7a7a70; --faint:#9a9a90;
+    --hair:#e7e3d9; --border:#e0dcd0; --surface:#ffffff; --paper:#faf8f4;
+    --accent:#1e7c50; --accent-2:#2d9e87; --bad:#b4472f;
+    --healthy:#c9c5ba; --sick:#D55E00; --recov:#56B4E9; --on-accent:#ffffff;
+    --font:"Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  body.dark{
+    --ink:#e7ebea; --ink-2:#ccd8d6; --ink-3:#a2c5c0; --muted:#73a29b; --faint:#62928b;
+    --hair:#184d47; --border:#2a665f; --surface:#003732; --paper:#002a26;
+    --accent:#63ba8a; --accent-2:#90d49c; --bad:#e2846a;
+    --healthy:#5d8882; --sick:#f0843a; --recov:#56B4E9; --on-accent:#002a26;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:var(--font); background:transparent; color:var(--ink);
+       overflow:hidden; -webkit-tap-highlight-color:transparent;
+       display:flex; flex-direction:column}
+  .head{flex:0 0 auto; padding:11px 20px 5px; display:flex; align-items:baseline; gap:14px}
+  .kick{font-size:11px; font-weight:700; letter-spacing:.1em; color:var(--accent); text-transform:uppercase; white-space:nowrap}
+  .task{font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+
+  .ctrl{flex:0 0 auto; padding:3px 20px 8px; display:flex; align-items:center; gap:7px}
+  .ctrl .lbl{font-size:11px; color:var(--muted); margin-right:2px; white-space:nowrap}
+  .ctrl .gap{flex:1 1 auto}
+  .ctrl .sep{flex:0 0 10px}
+  button{font:inherit; font-size:12px; font-weight:500; color:var(--ink-2); background:var(--surface);
+         border:1px solid var(--border); border-radius:6px; padding:5px 11px; cursor:pointer;
+         white-space:nowrap; line-height:1.3}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+  button[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:700}
+  button.run{border-color:var(--accent); color:var(--accent); font-weight:700; min-width:92px}
+  button:disabled{opacity:.5; cursor:default}
+  button[aria-pressed="true"]:disabled{opacity:.8}
+
+  .stage{flex:1 1 auto; min-height:0; display:flex; gap:16px; padding:0 20px 8px}
+  .boxwrap{flex:0 0 45%; min-width:0; position:relative}
+  .side{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:5px}
+  .counts{flex:0 0 auto; display:flex; gap:14px; align-items:baseline; font-size:12px; color:var(--ink-3);
+          font-variant-numeric:tabular-nums; white-space:nowrap}
+  .counts b{color:var(--ink); font-weight:700; display:inline-block; min-width:25px; text-align:right}
+  .counts .sw{display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:-0.5px}
+  .counts .pk{margin-left:auto}
+  .live{flex:1 1 52%; min-height:0; position:relative}
+  .smalls{flex:1 1 48%; min-height:0; display:flex; gap:10px}
+  .small{flex:1 1 0; min-width:0; display:flex; flex-direction:column}
+  .small .nm{font-size:11.5px; font-weight:700; color:var(--ink); white-space:nowrap; line-height:1.3}
+  .small .pkl{font-size:11px; color:var(--ink-3); white-space:nowrap; line-height:1.3; font-variant-numeric:tabular-nums}
+  .small .pkl b{color:var(--sick)}
+  .small.empty .nm{color:var(--muted); font-weight:500}
+  .small.empty .pkl{color:var(--faint)}
+  .small .cv{flex:1 1 auto; min-height:0; position:relative; margin-top:2px}
+  canvas{position:absolute; left:0; top:0; width:100%; height:100%; display:block}
+
+  .foot{flex:0 0 auto; padding:8px 20px 10px; border-top:1px solid var(--hair);
+        display:flex; gap:18px; align-items:flex-start}
+  .note{flex:1 1 auto; font-size:12px; line-height:1.4; color:var(--ink-3); min-height:34px}
+  .note b{color:var(--ink)}
+  .credit{flex:0 0 auto; max-width:250px; font-size:11px; line-height:1.4; color:var(--muted); text-align:right}
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="kick">Simulation</div>
+  <div class="task" id="task"></div>
+</div>
+<div class="ctrl">
+  <span class="lbl">Who may move?</span>
+  <button id="s0" aria-pressed="true">Everyone moves</button>
+  <button id="s1" aria-pressed="false">One in four moves</button>
+  <button id="s2" aria-pressed="false">One in eight moves</button>
+  <span class="sep"></span>
+  <button id="run" class="run">Run</button>
+  <span class="gap"></span>
+  <button id="fast" aria-pressed="false">&times;3 speed</button>
+  <button id="reset">Reset all</button>
+</div>
+<div class="stage">
+  <div class="boxwrap"><canvas id="box"></canvas></div>
+  <div class="side">
+    <div class="counts">
+      <span><i class="sw" style="background:var(--healthy)"></i>Healthy <b id="nh">199</b></span>
+      <span><i class="sw" style="background:var(--sick)"></i>Sick <b id="ns">1</b></span>
+      <span><i class="sw" style="background:var(--recov)"></i>Recovered <b id="nr">0</b></span>
+      <span class="pk"><span id="pklbl">Peak so far</span> <b id="np">1</b></span>
+    </div>
+    <div class="live"><canvas id="live"></canvas></div>
+    <div class="smalls">
+      <div class="small empty" id="p0"><div class="nm"></div><div class="pkl"></div><div class="cv"><canvas></canvas></div></div>
+      <div class="small empty" id="p1"><div class="nm"></div><div class="pkl"></div><div class="cv"><canvas></canvas></div></div>
+      <div class="small empty" id="p2"><div class="nm"></div><div class="pkl"></div><div class="cv"><canvas></canvas></div></div>
+    </div>
+  </div>
+</div>
+<div class="foot">
+  <div class="note" id="note"></div>
+  <div class="credit">After H. Stevens, The Washington Post, 2020. A simulation: the dots are not data.</div>
+</div>
+<script>
+// SIM-BEGIN ------------------------------------------------------------------
+// Everything between the markers is pure: no DOM, no clock. A node script can
+// cut this block out of the file and run it to check the numbers.
+
+// Deterministic RNG so the same run comes up in front of every room.
+function rng(seed){ let s=seed>>>0; return ()=>{ s=(s*1664525+1013904223)>>>0; return s/4294967296; }; }
+
+const SIM = {
+  W:500, H:400,     // the box, in simulation units
+  N:200,            // dots
+  R:4,              // dot radius
+  SPEED:1.5,        // units per step
+  HZ:60,            // steps per second at normal speed
+  STEPS:1320,       // length of every run: 22 s
+  RECOVER:240       // a sick dot gets well after this many steps: 4 s
+};
+
+// What each seed gives (checked headless, see the comment at the top):
+//   everyone moves      peak 184 after  5.1 s, 200 of 200 ever sick, over at 11.5 s
+//   one in four moves   peak  89 after  7.6 s, 163 of 200 ever sick, over at 16.6 s
+//   one in eight moves  peak  38 after 12.2 s,  87 of 200 ever sick, over at 21.0 s
+const SETTINGS = [
+  {label:'Everyone moves',     every:1, seed:2},
+  {label:'One in four moves',  every:4, seed:17},
+  {label:'One in eight moves', every:8, seed:8}
+];
+
+// State of a dot: 0 healthy, 1 sick, 2 recovered.
+function createSim(si, P, seed){
+  P = P || SIM;
+  const set = SETTINGS[si], rand = rng(seed === undefined ? set.seed : seed);
+  const N = P.N;
+  const S = { P:P, si:si, t:0, done:false,
+    x:new Float64Array(N), y:new Float64Array(N), vx:new Float64Array(N), vy:new Float64Array(N),
+    st:new Uint8Array(N), since:new Int32Array(N), mov:new Uint8Array(N),
+    sick:1, recov:0, peak:1, peakT:0,
+    hs:new Uint16Array(P.STEPS+1), hr:new Uint16Array(P.STEPS+1) };
+
+  // Jittered grid: even coverage and no two dots overlapping at the start.
+  const cols = Math.ceil(Math.sqrt(N * P.W / P.H)), rows = Math.ceil(N / cols);
+  const cw = P.W / cols, ch = P.H / rows;
+  const jx = Math.max(0, cw/2 - P.R - 0.5), jy = Math.max(0, ch/2 - P.R - 0.5);
+  for (let i=0;i<N;i++){
+    S.x[i] = (i % cols)*cw + cw/2 + (rand()*2-1)*jx;
+    S.y[i] = Math.floor(i / cols)*ch + ch/2 + (rand()*2-1)*jy;
+  }
+  // Exactly N/every dots may move: shuffle the indices, take the first ones.
+  const idx = Array.from({length:N}, (_,i)=>i);
+  for (let i=N-1;i>0;i--){ const j=Math.floor(rand()*(i+1)); const t=idx[i]; idx[i]=idx[j]; idx[j]=t; }
+  const nMov = Math.round(N / set.every);
+  for (let k=0;k<nMov;k++){
+    // A random direction without sin or cos: a point in the unit disc, scaled
+    // to length SPEED. Only + - * / and sqrt are used anywhere in the
+    // simulation, and those give the same bits in every browser, so the run
+    // is the same on every machine.
+    const i = idx[k];
+    let ux, uy, u2;
+    do { ux = rand()*2-1; uy = rand()*2-1; u2 = ux*ux + uy*uy; } while (u2 > 1 || u2 < 0.01);
+    const ul = Math.sqrt(u2);
+    S.mov[i] = 1; S.vx[i] = ux/ul*P.SPEED; S.vy[i] = uy/ul*P.SPEED;
+  }
+  // The first sick dot is the moving dot nearest the middle, so that the
+  // outbreak cannot end with a dot that stands alone and never touches anyone.
+  let z = idx[0], best = Infinity;
+  for (let k=0;k<nMov;k++){
+    const i = idx[k], ex = S.x[i]-P.W/2, ey = S.y[i]-P.H/2, d = ex*ex + ey*ey;
+    if (d < best){ best = d; z = i; }
+  }
+  S.st[z] = 1; S.since[z] = 0;
+  S.hs[0] = 1; S.hr[0] = 0;
+  return S;
+}
+
+function stepSim(S){
+  if (S.done) return S;
+  const P = S.P, N = P.N, R = P.R, D = 2*R, D2 = D*D;
+  const x=S.x, y=S.y, vx=S.vx, vy=S.vy, st=S.st, mov=S.mov;
+  const t = S.t + 1;
+
+  // 1. Move, and bounce off the walls.
+  for (let i=0;i<N;i++){
+    if (!mov[i]) continue;
+    x[i] += vx[i]; y[i] += vy[i];
+    if (x[i] < R){ x[i] = R; vx[i] = Math.abs(vx[i]); }
+    else if (x[i] > P.W-R){ x[i] = P.W-R; vx[i] = -Math.abs(vx[i]); }
+    if (y[i] < R){ y[i] = R; vy[i] = Math.abs(vy[i]); }
+    else if (y[i] > P.H-R){ y[i] = P.H-R; vy[i] = -Math.abs(vy[i]); }
+  }
+
+  // 2. Touches: pass it on, then bounce.
+  for (let i=0;i<N;i++){
+    for (let j=i+1;j<N;j++){
+      if (!mov[i] && !mov[j]) continue;
+      const dx = x[j]-x[i]; if (dx >= D || dx <= -D) continue;
+      const dy = y[j]-y[i]; if (dy >= D || dy <= -D) continue;
+      const d2 = dx*dx + dy*dy; if (d2 >= D2) continue;
+
+      if (st[i] === 1 && st[j] === 0){ st[j] = 1; S.since[j] = t; }
+      else if (st[j] === 1 && st[i] === 0){ st[i] = 1; S.since[i] = t; }
+
+      const d = Math.sqrt(d2) || 0.001, nx = dx/d, ny = dy/d, ov = D - d;
+      if (mov[i] && mov[j]){
+        // Two moving dots of equal mass swap the part of their velocity that
+        // lies along the line between them.
+        x[i] -= nx*ov/2; y[i] -= ny*ov/2; x[j] += nx*ov/2; y[j] += ny*ov/2;
+        const vn = (vx[j]-vx[i])*nx + (vy[j]-vy[i])*ny;
+        if (vn < 0){ vx[i] += vn*nx; vy[i] += vn*ny; vx[j] -= vn*nx; vy[j] -= vn*ny; }
+      } else {
+        // A dot that stands still is a wall: the moving one is thrown back.
+        const m = mov[i] ? i : j, sg = mov[i] ? -1 : 1;   // normal from still to moving
+        const mx = nx*sg, my = ny*sg;
+        x[m] += mx*ov; y[m] += my*ov;
+        const vn = vx[m]*mx + vy[m]*my;
+        if (vn < 0){ vx[m] -= 2*vn*mx; vy[m] -= 2*vn*my; }
+      }
+    }
+  }
+
+  // 3. Get well, and count.
+  let sick = 0, recov = 0;
+  for (let i=0;i<N;i++){
+    if (st[i] === 1 && t - S.since[i] >= P.RECOVER) st[i] = 2;
+    if (st[i] === 1) sick++; else if (st[i] === 2) recov++;
+  }
+  S.t = t; S.sick = sick; S.recov = recov;
+  S.hs[t] = sick; S.hr[t] = recov;
+  if (sick > S.peak){ S.peak = sick; S.peakT = t; }
+
+  // Nobody sick any more: nothing can change, so the rest of the chart is flat.
+  if (sick === 0){
+    for (let k=t+1;k<=P.STEPS;k++){ S.hs[k] = 0; S.hr[k] = recov; }
+    S.endT = t; S.t = P.STEPS;
+  }
+  if (S.t >= P.STEPS) S.done = true;
+  return S;
+}
+
+// Run a setting to the end (or to step `upto`) without drawing anything.
+function runSim(si, P, seed, upto){
+  const S = createSim(si, P, seed);
+  const stop = upto === undefined ? Infinity : upto;
+  while (!S.done && S.t < stop) stepSim(S);
+  return S;
+}
+// SIM-END --------------------------------------------------------------------
+
+const $ = id => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+if (Q.has('dark')) document.body.classList.add('dark');
+if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches && !Q.has('light'))
+  document.body.classList.add('dark');
+const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+let chosen = 0;          // which setting is selected
+let S = createSim(0);    // the simulation in the box
+let running = false, shown = false;   // shown: the box holds a run (live or finished)
+let fast = Q.has('fast');
+const results = [null, null, null];
+let lastRun = -1, raf = null, tPrev = 0, acc = 0;
+
+// ---- colours, read from the CSS tokens so ?dark follows ---------------------
+let C = {};
+function readColours(){
+  const cs = getComputedStyle(document.body);
+  for (const k of ['ink','ink-3','muted','faint','hair','border','surface','paper','healthy','sick','recov'])
+    C[k] = cs.getPropertyValue('--'+k).trim();
+}
+
+// ---- canvas helpers ---------------------------------------------------------
+function fit(cv){
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)){
+    cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr);
+  }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,w,h);
+  return {g:g, w:w, h:h};
+}
+const FONT = '"Space Grotesk", ui-sans-serif, system-ui, sans-serif';
+
+function drawBox(){
+  const {g,w,h} = fit($('box'));
+  if (w < 10 || h < 10) return;
+  const P = S.P, k = Math.min((w-2)/P.W, (h-2)/P.H);
+  const bw = P.W*k, bh = P.H*k, ox = (w-bw)/2, oy = (h-bh)/2;
+  g.fillStyle = C.surface; g.strokeStyle = C.border; g.lineWidth = 1;
+  g.beginPath(); g.rect(ox+.5, oy+.5, bw-1, bh-1); g.fill(); g.stroke();
+  const cols = [C.healthy, C.sick, C.recov];
+  // Healthy first, sick last, so a sick dot is never hidden under another.
+  for (const state of [0,2,1]){
+    g.fillStyle = cols[state];
+    g.beginPath();
+    for (let i=0;i<P.N;i++){
+      if (S.st[i] !== state) continue;
+      const px = ox + S.x[i]*k, py = oy + S.y[i]*k;
+      g.moveTo(px + P.R*k, py); g.arc(px, py, P.R*k, 0, Math.PI*2);
+    }
+    g.fill();
+  }
+}
+
+// One chart function for the large chart and the small panels, so the axes
+// really are the same. hist = {hs, hr}; upto = last step that has happened.
+function drawChart(cv, hist, upto, o){
+  const {g,w,h} = fit(cv);
+  if (w < 10 || h < 10) return;
+  const P = SIM, small = !!o.small;
+  const L = 30, Rt = small ? 4 : 8, T = 6, B = 19;
+  const pw = w-L-Rt, ph = h-T-B;
+  const X = i => L + i/P.STEPS*pw, Y = v => T + ph - v/P.N*ph;
+
+  g.fillStyle = C.surface; g.fillRect(L, T, pw, ph);
+
+  if (hist && upto > 0){
+    const hs = hist.hs, hr = hist.hr;
+    const area = (lo, hi, col) => {
+      g.beginPath(); g.moveTo(X(0), Y(lo(0)));
+      for (let i=0;i<=upto;i++) g.lineTo(X(i), Y(hi(i)));
+      for (let i=upto;i>=0;i--) g.lineTo(X(i), Y(lo(i)));
+      g.closePath(); g.fillStyle = col; g.fill();
+    };
+    // Sick at the bottom, so its height reads straight off the axis.
+    area(i=>0,            i=>hs[i],        C.sick);
+    area(i=>hs[i],        i=>P.N - hr[i],  C.healthy);
+    area(i=>P.N - hr[i],  i=>P.N,          C.recov);
+  }
+
+  // Axes and grid on top of the areas.
+  g.font = '11px '+FONT; g.textBaseline = 'middle'; g.textAlign = 'right';
+  for (const v of [0,100,200]){
+    g.strokeStyle = C.hair; g.lineWidth = 1; g.globalAlpha = v===0 ? 0 : .9;
+    g.beginPath(); g.moveTo(L, Math.round(Y(v))+.5); g.lineTo(L+pw, Math.round(Y(v))+.5); g.stroke();
+    g.globalAlpha = 1; g.fillStyle = C.muted;
+    g.fillText(String(v), L-5, Y(v) + (v===200 ? 3 : v===0 ? -3 : 0));
+  }
+  g.strokeStyle = C.border; g.strokeRect(L+.5, T+.5, pw-1, ph-1);
+
+  // The peak: a dashed line at its height, a dot where it happened.
+  if (hist && o.peak > 1 && upto > 0){
+    const py = Y(o.peak), px = X(o.peakT);
+    g.strokeStyle = C.ink; g.lineWidth = 1; g.setLineDash([3,3]);
+    g.beginPath(); g.moveTo(L, py); g.lineTo(L+pw, py); g.stroke(); g.setLineDash([]);
+    g.fillStyle = C.ink; g.beginPath(); g.arc(px, py, 2.6, 0, Math.PI*2); g.fill();
+    if (!small){
+      g.font = '700 11px '+FONT; g.textBaseline = 'bottom';
+      const right = px < L + pw*0.72;
+      g.textAlign = right ? 'left' : 'right';
+      const ty = Math.max(py - 4, T + 14);
+      const label = 'peak '+o.peak;
+      const tw = g.measureText(label).width, tx = px + (right ? 7 : -7);
+      g.fillStyle = C.surface; g.globalAlpha = .8;
+      g.fillRect(right ? tx-2 : tx-tw-2, ty-13, tw+4, 14); g.globalAlpha = 1;
+      g.fillStyle = C.ink; g.fillText(label, tx, ty);
+    }
+  }
+  // "Not happened yet" stays empty; a hairline marks now while the run is live.
+  if (o.live && upto < P.STEPS){
+    g.strokeStyle = C.muted; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(Math.round(X(upto))+.5, T); g.lineTo(Math.round(X(upto))+.5, T+ph); g.stroke();
+  }
+
+  g.font = '11px '+FONT; g.textBaseline = 'alphabetic'; g.fillStyle = C.muted;
+  g.textAlign = 'left';  g.fillText('start', L, h-4);
+  g.textAlign = 'right'; g.fillText(small ? 'end' : 'end of run', L+pw, h-4);
+  if (!small){ g.textAlign = 'center'; g.fillText('time', L+pw/2, h-4); }
+}
+
+function drawLive(){
+  const has = shown;
+  drawChart($('live'), has ? S : null, has ? S.t : 0,
+            {live:running, peak:S.peak, peakT:S.peakT});
+}
+function drawSmalls(){
+  for (let i=0;i<3;i++){
+    const el = $('p'+i), r = results[i];
+    el.classList.toggle('empty', !r);
+    el.querySelector('.nm').textContent = SETTINGS[i].label;
+    el.querySelector('.pkl').innerHTML = r
+      ? 'Peak: <b>'+r.peak+'</b> sick at once'
+      : (running && S.si === i ? 'Running now' : 'Not run yet');
+    drawChart(el.querySelector('canvas'), r, r ? SIM.STEPS : 0,
+              {small:true, peak:r ? r.peak : 0, peakT:r ? r.peakT : 0});
+  }
+}
+
+// ---- words ------------------------------------------------------------------
+function words(){
+  const nDone = results.filter(Boolean).length;
+  let task, note;
+  if (running){
+    task = SETTINGS[S.si].label + '. Watch how many are sick at once.';
+    note = 'The chart fills in as the run goes. The right-hand part is empty because it has not happened yet.';
+  } else if (nDone === 0){
+    task = 'Choose who may move. Then say what the curve will look like.';
+    note = '<b>Each dot is a person.</b> A sick dot passes it on by touch, gets well after a few seconds and cannot catch it again. A dot that stands still can still be touched.';
+  } else if (nDone === 3){
+    task = 'Three peaks side by side: ' + results[0].peak + ', ' + results[1].peak + ' and ' + results[2].peak + '.';
+    note = '<b>You watched each run happen, one after the other.</b> To compare them you need all three in view at once, on the same axes. That is what the small charts are for.';
+  } else {
+    const r = results[lastRun];
+    task = 'Peak: ' + r.peak + ' sick at once.' + (nDone === 2 ? ' Can you still picture the first run?' : '');
+    note = '<b>The finished run is kept as a small chart.</b> Choose another setting and say how high its peak will be before you run it.';
+  }
+  $('task').textContent = task;
+  $('note').innerHTML = note;
+}
+
+function counts(){
+  $('nh').textContent = SIM.N - S.sick - S.recov;
+  $('ns').textContent = S.sick;
+  $('nr').textContent = S.recov;
+  $('np').textContent = S.peak;
+  $('pklbl').textContent = (shown && !running) ? 'Peak' : 'Peak so far';
+}
+
+function buttons(){
+  for (let i=0;i<3;i++){
+    $('s'+i).setAttribute('aria-pressed', String(i === chosen));
+    $('s'+i).disabled = running;
+  }
+  $('run').disabled = running;
+  $('run').textContent = running ? 'Running' : (results[chosen] ? 'Run again' : 'Run');
+  $('fast').setAttribute('aria-pressed', String(fast));
+}
+
+function render(){ readColours(); buttons(); words(); counts(); drawBox(); drawLive(); drawSmalls(); }
+
+// ---- running ----------------------------------------------------------------
+function choose(i){
+  if (running) return;
+  chosen = i;
+  // Show the starting position for that setting, unless its finished run is
+  // what the room is looking at.
+  S = createSim(i); shown = false;
+  render();
+}
+
+function finish(){
+  running = false; shown = true;
+  if (raf) cancelAnimationFrame(raf); raf = null;
+  results[S.si] = {hs:S.hs, hr:S.hr, peak:S.peak, peakT:S.peakT, ever:S.sick + S.recov};
+  lastRun = S.si;
+  render();
+}
+
+function frame(now){
+  if (!running) return;
+  const dt = Math.min(0.1, (now - tPrev)/1000); tPrev = now;
+  acc += dt * SIM.HZ * (fast ? 3 : 1);
+  let n = Math.min(20, Math.floor(acc)); acc -= Math.floor(acc);
+  while (n-- > 0 && !S.done) stepSim(S);
+  if (S.done){ finish(); return; }
+  counts(); drawBox(); drawLive();
+  raf = requestAnimationFrame(frame);
+}
+
+function run(){
+  if (running) return;
+  S = createSim(chosen); shown = true;
+  if (REDUCED){ while (!S.done) stepSim(S); finish(); return; }
+  running = true; acc = 0; tPrev = performance.now();
+  render();
+  raf = requestAnimationFrame(frame);
+}
+
+function resetAll(){
+  running = false; shown = false;
+  if (raf) cancelAnimationFrame(raf); raf = null;
+  results[0] = results[1] = results[2] = null; lastRun = -1;
+  chosen = 0; S = createSim(0);
+  render();
+}
+
+// ---- controls ---------------------------------------------------------------
+// Buttons only. A click on empty space does nothing here.
+for (let i=0;i<3;i++) $('s'+i).addEventListener('click', ()=>choose(i));
+$('run').addEventListener('click', run);
+$('fast').addEventListener('click', ()=>{ fast = !fast; buttons(); });
+$('reset').addEventListener('click', resetAll);
+document.addEventListener('keydown', e=>{
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === '1' || e.key === '2' || e.key === '3'){ e.preventDefault(); choose(+e.key - 1); }
+  else if (e.key === 'Enter' || e.key === ' '){
+    e.preventDefault();          // also stops a focused button from firing twice
+    run();
+  }
+});
+// In a deck: leaving the slide stops a run that is under way. Finished runs stay.
+window.addEventListener('message', e=>{
+  if (e.data === 'slide:stop' && running){
+    running = false; shown = false;
+    if (raf) cancelAnimationFrame(raf); raf = null;
+    S = createSim(chosen); render();
+  }
+});
+window.addEventListener('resize', render);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+
+// ---- start ------------------------------------------------------------------
+if (Q.has('done')){
+  for (let i=0;i<3;i++){
+    const r = runSim(i);
+    results[i] = {hs:r.hs, hr:r.hr, peak:r.peak, peakT:r.peakT, ever:r.sick + r.recov};
+    S = r;
+  }
+  chosen = 2; lastRun = 2; shown = true;
+  render();
+} else if (/^[123]$/.test(Q.get('auto') || '')){
+  chosen = +Q.get('auto') - 1;
+  if (Q.has('at')){
+    const f = Math.max(0, Math.min(1, parseFloat(Q.get('at')) || 0));
+    S = runSim(chosen, undefined, undefined, Math.round(f * SIM.STEPS));
+    shown = true;
+    if (S.done) finish(); else { running = true; render(); }   // held: no frame loop
+  } else { render(); run(); }
+} else {
+  render();
+}
+</script>
+</body>
+</html>

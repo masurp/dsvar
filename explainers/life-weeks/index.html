@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>
+/* Inside a lecture deck this page fills a slide. A click here moves the
+   keyboard into this page, and the deck would then be stuck. So when the page
+   is embedded, the keys a deck is driven with go back to the deck; this page
+   is then driven with the mouse. In a text box, typing is left alone: only
+   Page Up and Page Down (a clicker's keys) go to the deck, and the arrows too
+   while the box is empty. Opened on its own, the page keeps all its keys. */
+(function () {
+  if (window.parent === window) return;
+  var KEYS = { ArrowRight: "next", ArrowDown: "next", PageDown: "next", " ": "next",
+               ArrowLeft: "prev", ArrowUp: "prev", PageUp: "prev" };
+  window.addEventListener("keydown", function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || !KEYS[e.key]) return;
+    var t = e.target, tag = t && t.tagName;
+    var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable);
+    if (typing) {
+      var page = e.key === "PageDown" || e.key === "PageUp";
+      var arrow = e.key === "ArrowRight" || e.key === "ArrowLeft";
+      if (!(page || (arrow && tag === "INPUT" && !t.value))) return;
+    }
+    e.preventDefault(); e.stopImmediatePropagation();
+    window.parent.postMessage({ dsvarDeck: KEYS[e.key] }, "*");
+  }, true);
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A life in weeks</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+  /* ==========================================================================
+     Week 7 lecture explainer — A LIFE IN WEEKS. Opens the last lecture, full
+     screen, right after the title slide.
+
+     THE IDEA is Tim Urban's "Your Life in Weeks" (Wait But Why, 2014): a human
+     life drawn as a grid of identical squares, and in a second drawing of his
+     shaded by life phase with single weeks marked. This page is our own
+     drawing of that idea with Dutch figures; no image, layout, colour or text
+     is taken from his. Credited on the page: "After Tim Urban, Your Life in
+     Weeks, Wait But Why, 2014".
+
+     WHY IT OPENS THIS LECTURE. The data is trivial: 4,680 identical squares.
+     What the reader takes from them comes from what is coloured, what is
+     labelled and what the title says. That is the subject of the lecture.
+
+     THE MARKS. One square is one stretch of a life of 90 years:
+       step 1     one square = one year. 90 squares, ten to a row, so a row is
+                  a decade.
+       step 2     one square = one month. Each year's square splits into 12
+                  (4 by 3) and stays where it was.
+       step 3 on  one square = one week. Each year becomes a column of 52
+                  squares, week 1 at the top; age runs left to right, with a
+                  tick every 10 years. On a phone the grid is turned: each year
+                  is a row of 52 and age runs down.
+     Colour (from step 4):
+       dim blue   a square that nothing is said about
+       six hues   phases of a life as it runs for many people in the
+                  Netherlands (PHASES below): before school to 4, primary
+                  school 4 to 12, secondary school 12 to 18, studying 18 to 23,
+                  working life 23 to 67, retirement from 67. The school ages
+                  are the usual Dutch ones and "studying to 23" is a choice:
+                  neither is data, and the page says "true for many". 67 is the
+                  state pension age (AOW-leeftijd) in 2026, from data.js.
+                  THE HUES: pale blue #A8DDF7, teal #0E8F78, yellow #F6E663,
+                  orange #D96A1E, violet #9A7BE0, pale salmon #F2C4B8. Checked
+                  on 2026-12-07 with the Machado, Oliveira and Fernandes (2009)
+                  simulation at full severity: the smallest CIE76 colour
+                  difference between ANY two of the six is 40 for normal
+                  vision, 31 for deuteranopia and 25 for protanopia; neighbours
+                  on the chart differ by at least 31 in all three. Neighbours
+                  also alternate light and dark.
+       bright / dim  from step 6: a week already lived, at the age on the
+                  slider (age x 52 squares from the top left) keeps its full
+                  hue; a week not yet lived has the same hue, dimmed. With the
+                  phases switched off (step 9), lived weeks are one warm colour.
+       cream lines  where period life expectancy at birth falls, women and men,
+                  the Netherlands, 2025. The line steps because a life
+                  expectancy ends part of the way down a column. Squares after
+                  the women's line are dimmed further.
+       cream squares, ringed  the seven teaching weeks of this course, placed
+                  as the last seven squares before the age on the slider. That
+                  placement is loose on purpose: nobody's birthday is known. In
+                  the enlarged copy the warm sliver is this lecture: its minutes
+                  as a share of a week (about 1% of the square's width; drawn
+                  at least 1.5 px wide so that it can be seen, which is wider
+                  than true).
+     Single weeks (step 5): a cream square in a ring, with a leader line and a
+     label, at age x 52 rounded to a square:
+       voting, driving alone   from 18 (driving test from 17, then with a
+                         coach until 18)                        legal ages
+       moving out        23.4, the estimated average age of leaving the
+                         parental household
+       first child       30.5, mean age of mothers at their first child
+       first marriage    women 33.0, men 35.1: mean age at marriage of people
+                         never married before
+       the child moves out   53.9 = 30.5 + 23.4. Two averages from two sources
+                         added; a mother's age when her first child reaches the
+                         average age of moving out. The weeks between "first
+                         child" and this one are outlined and tinted: "a child
+                         at home", 23.4 years = 1,217 squares.
+       state pension     from 67                                legal age
+     The three statistics are averages for people who do marry, do have a
+     child, do move out; the page says so.
+
+     THE NUMBERS. All from data.js, written by R/build-week07-life.R:
+       years 90, months per year 12, weeks per year 52 (choices; 52 weeks are
+       364 days, so a column is a day short of a year and the page says
+       "about").
+       Life expectancy at birth 2025, women, men and both together: Statistics
+       Netherlands (CBS), StatLine 37360ned, CC BY 4.0
+       (data/raw/cbs-life-tables-nl.csv).
+       Milestones (data/raw/nl-life-milestones.csv, every figure fetched from
+       its source on 2026-12-07):
+         first marriage  CBS StatLine 37772ned, Huwen en partnerschaps-
+                         registraties; kerncijfers, 2025, CC BY 4.0
+                         https://opendata.cbs.nl/statline/#/CBS/nl/dataset/37772ned
+         first child     CBS StatLine 85722NED, Geboorte; kerncijfers, 2025,
+                         CC BY 4.0
+                         https://opendata.cbs.nl/statline/#/CBS/nl/dataset/85722NED
+         moving out      Eurostat yth_demo_030, Estimated average age of young
+                         persons leaving the parental household, Netherlands,
+                         total, 2025, CC BY 4.0 (an estimate from the Labour
+                         Force Survey)
+                         https://ec.europa.eu/eurostat/databrowser/view/yth_demo_030/default/table
+         state pension age, driving ages   Rijksoverheid, 2026, CC0 1.0
+                         https://www.rijksoverheid.nl/themas/belastingen-uitkeringen-en-toeslagen/algemene-ouderdomswet-aow/aow-leeftijd
+                         https://www.rijksoverheid.nl/themas/verkeer-en-vervoer/rijbewijs/vraag-en-antwoord/rijbewijs/wanneer-mag-ik-rijles-nemen-en-rijexamen-doen-voor-mijn-autorijbewijs
+         voting age      Kiesraad, CC0 1.0
+                         https://www.kiesraad.nl/verkiezingen/tweede-kamer/stemmen/kiesgerechtigdheid
+       The course's teaching weeks, dates and lecture length: schedule.yml.
+       The page computes from those: 1,080 and 4,680 squares; weeks lived =
+       age x 52; "weeks left" = life expectancy of women and men together x 52,
+       rounded to a square, minus weeks lived (in the title rounded to the
+       nearest 100, with "about"); the share behind you = weeks lived over
+       that same total.
+     ONE CAVEAT, said on the page: this is PERIOD life expectancy, the mean age
+     at death under the death rates of 2025. It is not a forecast for someone
+     who is 21 today (who has already survived to 21, and whose later years
+     will have other death rates).
+
+     THE STEPS. Next: the round arrow, a click on the picture, or (opened on
+     its own) right arrow, space, Enter. Back: the small arrow or left arrow.
+     The dots jump to a step.
+       1  years: "What does this chart show?", then the answer on the next click
+       2  months                    6  you are here + age slider
+       3  weeks                     7  the Dutch line
+       4  phases, one after another 8  this course
+       5  single weeks, marked      9  two true titles to flip between; then
+                                       free play (slider, four highlights)
+
+     URL PARAMETERS.
+       ?step=N   open at step N (1-9), end state of that step
+       ?play     with ?step=N: play step N from the step before it
+       ?still    no animation (step 7 if no ?step). fallback.png is ?still at
+                 1280 x 680
+       ?age=NN   age on the slider (17-60; default from data.js)
+       ?title=gone  step 9 opens on its second title
+       ?dark     ignored: the page is always dark
+     Viewers who ask their system for reduced motion get end states at once.
+
+     LAYOUT. Designed for the slide frame under the deck's title bar,
+     1280 x 680: title on top, numbers and slider in a column on the left, the
+     grid of 90 by 52 squares (10 px pitch) on the right. Larger windows scale
+     up. Below 640 px wide the grid turns (52 by 90) and the controls sit under
+     it. 2026-12-07.
+     ========================================================================== */
+  :root{
+    --bg:#0c1226; --bg-2:#080c1a; --ink:#f3ecdc; --ink-2:#c9c6c0; --muted:#8a93ad; --faint:#5d6684;
+    --warm:#ffc56e; --base:#2c365a;
+    --font:"Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --pad:1.75rem;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0; height:100%; background:var(--bg-2)}
+  html{font-size:16px}
+  body{font-family:var(--font); color:var(--ink); overflow:hidden; -webkit-tap-highlight-color:transparent;
+       -webkit-user-select:none; user-select:none;
+       background:radial-gradient(ellipse 90% 80% at 55% 40%, #111a35 0%, var(--bg) 55%, var(--bg-2) 100%)}
+  canvas{position:absolute; inset:0; width:100%; height:100%; display:block; cursor:pointer; touch-action:manipulation}
+  body.last canvas{cursor:default}
+
+  .top{position:absolute; left:var(--pad); top:1rem; right:calc(var(--pad) + 17rem); pointer-events:none}
+  .say{font-size:2rem; font-weight:700; line-height:1.15; letter-spacing:-.012em; white-space:nowrap}
+  .say b{color:var(--warm); font-weight:700}
+  .note{font-size:1.0625rem; line-height:1.3; color:var(--ink-2); margin-top:.3rem; white-space:nowrap; min-height:1.3em;
+        transition:opacity .5s}
+  .note.wait{opacity:0; transition:none}
+  .note b{color:var(--ink); font-weight:700}
+
+  .nav{position:absolute; right:var(--pad); top:.75rem; display:flex; align-items:center; gap:.75rem}
+  .nav button{font:inherit; color:var(--ink); background:transparent; border:0; padding:0; cursor:pointer;
+              display:grid; place-items:center}
+  .nav button:focus-visible, .side button:focus-visible{outline:2px solid var(--warm); outline-offset:3px; border-radius:4px}
+  #back{width:2rem; height:2rem; border-radius:50%; color:var(--muted)}
+  #back:hover{color:var(--ink)}
+  #back[disabled]{visibility:hidden}
+  #next{width:2.75rem; height:2.75rem; border-radius:50%; border:1.5px solid var(--warm); color:var(--warm)}
+  #next:hover{background:rgba(255,197,110,.12)}
+  #next[disabled]{visibility:hidden}
+  #next.pulse{animation:pulse 2.4s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,197,110,.35)} 50%{box-shadow:0 0 0 8px rgba(255,197,110,0)}}
+  .nav svg{width:1.05rem; height:1.05rem; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+  #back svg{width:.9rem; height:.9rem}
+  .dots{display:flex; gap:.1rem}
+  .dots button{width:1rem; height:1.5rem}
+  .dots i{display:block; width:.45rem; height:.45rem; border-radius:50%; background:var(--faint); transition:background .3s, transform .3s}
+  .dots button:hover i{background:var(--ink-2)}
+  .dots button.on i{background:var(--warm); transform:scale(1.35)}
+  .dots button.done i{background:var(--muted)}
+
+  .side{position:absolute; display:flex; flex-direction:column}
+  .stat{transition:opacity .4s}
+  .stat .big{font-size:4.25rem; font-weight:700; line-height:.95; letter-spacing:-.02em; color:var(--ink)}
+  .stat .big.warm{color:var(--warm)}
+  .stat .lab{font-size:1rem; line-height:1.3; color:var(--ink-2); margin-top:.3rem}
+  .stat.b{margin-top:1.4rem}
+  .stat.b .big{font-size:2.5rem}
+  .fine{font-size:.875rem; line-height:1.4; color:var(--muted); margin-top:1.1rem; max-width:17rem}
+  [hidden]{display:none !important}
+
+  .ctl{position:absolute; display:flex; flex-direction:column; gap:1rem}
+  .age label{display:flex; align-items:baseline; gap:.5rem; font-size:1rem; color:var(--ink-2)}
+  .age output{font-size:1.5rem; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums}
+  input[type=range]{-webkit-appearance:none; appearance:none; width:100%; height:1.75rem; background:transparent; margin:.1rem 0 0; cursor:pointer; display:block}
+  input[type=range]::-webkit-slider-runnable-track{height:2px; background:var(--faint); border-radius:1px}
+  input[type=range]::-moz-range-track{height:2px; background:var(--faint); border-radius:1px}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:1.25rem; height:1.25rem; border-radius:50%; background:var(--warm);
+        border:3px solid var(--bg); margin-top:calc(-.625rem + 1px); box-shadow:0 0 0 1.5px var(--warm)}
+  input[type=range]::-moz-range-thumb{width:.9rem; height:.9rem; border-radius:50%; background:var(--warm); border:3px solid var(--bg); box-shadow:0 0 0 1.5px var(--warm)}
+  input[type=range]:focus-visible{outline:2px solid var(--warm); outline-offset:2px; border-radius:4px}
+  .ends{display:flex; justify-content:space-between; font-size:.8125rem; color:var(--muted); margin-top:-.1rem}
+
+  .pick{display:flex; flex-direction:column; gap:.35rem; align-items:flex-start}
+  .pick .h{font-size:.8125rem; color:var(--muted); letter-spacing:.06em; text-transform:uppercase}
+  .pick button{font:inherit; font-size:1rem; color:var(--muted); background:transparent; border:0; padding:.1rem 0; cursor:pointer;
+               display:flex; align-items:center; gap:.55rem; text-align:left}
+  .pick button:hover{color:var(--ink)}
+  .pick button[aria-pressed=true]{color:var(--ink); font-weight:700}
+  .pick button .sw{width:.75rem; height:.75rem; border:1.5px solid var(--c, var(--muted)); flex:none}
+  .pick button[aria-pressed=true] .sw{background:var(--c, var(--ink))}
+  .pick.titles button .sw{border-radius:50%}
+  .pick .sh{display:none}
+  .pick.titles{flex-direction:row; flex-wrap:wrap; gap:.2rem 1.25rem}
+  .pick.titles .h{width:100%}
+
+  .credit{position:absolute; left:var(--pad); bottom:.6rem; font-size:.8125rem; line-height:1.35; color:var(--muted); pointer-events:none}
+
+  /* a phone: the grid turns, numbers go above it, controls below */
+  body.narrow{--pad:16px}
+  body.narrow .top{right:var(--pad); top:10px}
+  body.narrow .say{font-size:1.3125rem; white-space:normal}
+  body.narrow .note{font-size:.875rem; white-space:normal; margin-top:.2rem}
+  body.narrow .nav{top:auto; bottom:36px; right:50%; transform:translateX(50%)}
+  body.narrow #next{width:2.5rem; height:2.5rem}
+  body.narrow .side{flex-direction:row; align-items:baseline; gap:.9rem; flex-wrap:nowrap}
+  body.narrow .stat{display:flex; align-items:baseline; gap:.35rem; white-space:nowrap}
+  body.narrow .stat .big, body.narrow .stat.b .big{font-size:1.375rem; line-height:1}
+  body.narrow .stat .lab{font-size:.8125rem; margin:0}
+  body.narrow .stat.b{margin:0}
+  body.narrow .fine{display:none}
+  body.narrow .ctl{flex-direction:row; flex-wrap:wrap; gap:.3rem 1rem; align-items:center}
+  body.narrow .age{display:flex; align-items:center; gap:.6rem; width:100%}
+  body.narrow .age label{font-size:.875rem; white-space:nowrap}
+  body.narrow .age output{font-size:1.125rem}
+  body.narrow .ends{display:none}
+  body.narrow .pick{flex-direction:row; gap:.2rem .8rem; flex-wrap:wrap; align-items:center}
+  body.narrow .pick .h{display:none}
+  body.narrow .pick button{font-size:.8125rem}
+  body.narrow .pick .sh{display:inline}
+  body.narrow .pick .lg{display:none}
+  body.narrow .credit{font-size:.6875rem; bottom:5px; right:var(--pad); text-align:center}
+  body.narrow .credit br{display:none}
+
+  .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+</style>
+</head>
+<body>
+<canvas id="cv" role="img" aria-label=""></canvas>
+<div class="top">
+  <div class="say" id="say"></div>
+  <div class="note" id="note"></div>
+</div>
+<div class="nav">
+  <button type="button" id="back" aria-label="Previous step"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button>
+  <div class="dots" id="dots"></div>
+  <button type="button" id="next" aria-label="Next step"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button>
+</div>
+<div class="side" id="side">
+  <div class="stat a" id="statA"><div class="big" id="bigA"></div><div class="lab" id="labA"></div></div>
+  <div class="stat b" id="statB"><div class="big" id="bigB"></div><div class="lab" id="labB"></div></div>
+  <div class="fine" id="fine"></div>
+</div>
+<div class="ctl" id="ctl">
+  <div class="pick titles" id="titles" hidden>
+    <div class="h">The title</div>
+    <button type="button" data-title="left" aria-pressed="true"><span class="sw"></span>what is left</button>
+    <button type="button" data-title="gone" aria-pressed="false"><span class="sw"></span>what is gone</button>
+  </div>
+  <div class="pick shows" id="shows" hidden>
+    <div class="h">Highlight</div>
+    <button type="button" data-show="phases" aria-pressed="true" style="--c:#9a7be0"><span class="sw"></span><span class="lg">life phases</span><span class="sh">phases</span></button>
+    <button type="button" data-show="miles" aria-pressed="false" style="--c:var(--ink)"><span class="sw"></span><span class="lg">single weeks</span><span class="sh">weeks</span></button>
+    <button type="button" data-show="line" aria-pressed="true" style="--c:var(--ink)"><span class="sw"></span><span class="lg">the Dutch line</span><span class="sh">the line</span></button>
+    <button type="button" data-show="course" aria-pressed="false" style="--c:var(--ink)"><span class="sw"></span><span class="lg">this course</span><span class="sh">course</span></button>
+  </div>
+  <div class="age" id="ageBox" hidden>
+    <label for="age">Your age <output id="ageOut" for="age"></output></label>
+    <div style="flex:1; min-width:0">
+      <input type="range" id="age" step="1">
+      <div class="ends"><span id="ageMin"></span><span id="ageMax"></span></div>
+    </div>
+  </div>
+</div>
+<div class="credit" id="credit"></div>
+<div class="sr" id="live" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script>
+const D = LIFE_DATA;
+const YEARS = D.years, WPY = D.weeksPerYear, MPY = D.monthsPerYear;
+const N_MONTHS = YEARS * MPY, N_WEEKS = YEARS * WPY;
+const PER_ROW = 10;                         // years view: ten squares to a row, a decade
+const ROWS = Math.ceil(YEARS / PER_ROW);
+const MCOLS = 4, MROWS = MPY / MCOLS;       // a year in months: 4 by 3
+const AGE_MIN = 17, AGE_MAX = 60;
+const MS = D.milestones;
+// Phases of a life, in years of age. The school ages are the usual Dutch ones
+// and STUDY_TO is a choice; the state pension age comes from data.js. Colours
+// checked for red-green colour blindness: see the header.
+const STUDY_TO = 23;
+const PHASES = [
+  {label:'Before school',    from:0,               to:4,               col:[168, 221, 247]},
+  {label:'Primary school',   from:4,               to:12,              col:[14, 143, 120]},
+  {label:'Secondary school', from:12,              to:18,              col:[246, 230, 99]},
+  {label:'Studying',         from:18,              to:STUDY_TO,        col:[217, 106, 30]},
+  {label:'Working life',     from:STUDY_TO,        to:MS.statePension, col:[154, 123, 224]},
+  {label:'Retirement',       from:MS.statePension, to:YEARS,           col:[242, 196, 184]}
+];
+const NP = PHASES.length;
+const STEPS = 9;
+
+const $ = id => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const STILL = Q.has('still') || REDUCED;
+const WORDS = ['no','one','two','three','four','five','six','seven','eight','nine','ten'];
+const word = n => n <= 10 ? WORDS[n] : String(n);
+const fmt = n => Math.round(n).toLocaleString('en-GB');
+const fmt1 = v => v.toFixed(1);
+const sq = a => Math.round(a * WPY);          // the square an age falls on
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+// ---- the numbers (all from data.js) ------------------------------------------
+const LINE = {women: Math.round(D.e0.women * WPY), men: Math.round(D.e0.men * WPY), all: Math.round(D.e0.all * WPY)};
+const LECTURE_SHARE = D.course.lectureMinutes / D.course.weekMinutes;
+let age = clamp(parseInt(Q.get('age'), 10) || D.defaultAge, AGE_MIN, AGE_MAX);
+const lived = () => age * WPY;
+const leftToLine = () => LINE.all - lived();
+const about = n => Math.round(n / 100) * 100;
+function shareWords(p){
+  const F = [[1/4,'a quarter'],[1/3,'a third'],[1/2,'half'],[2/3,'two thirds'],[3/4,'three quarters']];
+  for (const [f, w] of F) if (Math.abs(p - f) <= 0.01) return 'About ' + w;
+  return Math.round(p * 100) + '%';
+}
+
+// ---- state --------------------------------------------------------------------
+let step = 1, beat = 0;                  // step 1 has two beats: the question, then the answer
+let titleMode = Q.get('title') === 'gone' ? 'gone' : 'left';
+const SHOW0 = {phases:true, miles:false, line:true, course:false};
+let show = {...SHOW0};
+const ZERO = {z:0, ans:0, ph0:0, ph1:0, ph2:0, ph3:0, ph4:0, ph5:0, phOn:0, miles:0, lived:0, here:0, line:0, course:0};
+const V = {...ZERO};
+const TW = {};
+let raf = 0;
+
+function target(s, b){
+  const t = {...ZERO};
+  if (s > 1 || b > 0) t.ans = 1;
+  if (s >= 2) t.z = 1;
+  if (s >= 3) t.z = 2;
+  if (s >= 4){ for (let k = 0; k < NP; k++) t['ph' + k] = 1; t.phOn = 1; }
+  if (s === 5) t.miles = 1;
+  if (s >= 6){ t.lived = 1; t.here = 1; }
+  if (s >= 7) t.line = 1;
+  if (s >= 8) t.course = 1;
+  if (s >= 9){ t.phOn = +show.phases; t.miles = +show.miles; t.line = +show.line; t.course = +show.course; }
+  return t;
+}
+// how a step plays when it is reached with "next": key -> [duration, delay] in ms
+const PLAY = {
+  '1.1': {ans:[500, 0]},
+  '2.0': {z:[1700, 0]},
+  '3.0': {z:[3400, 150]},
+  '4.0': {phOn:[0, 0], ph0:[450, 300], ph1:[550, 1000], ph2:[500, 1750], ph3:[450, 2450], ph4:[900, 3100], ph5:[700, 4200]},
+  '5.0': {miles:[700, 0]},
+  '6.0': {miles:[400, 0], lived:[900, 200], here:[500, 700]},
+  '7.0': {line:[900, 0]},
+  '8.0': {course:[700, 0]},
+  '9.0': {}
+};
+const NOTE_WAIT = {'3.0': 3300};   // the note of step 3 waits for the squares to land
+
+function go(key, to, dur, delay){
+  if (STILL || !(dur > 0)){ V[key] = to; delete TW[key]; return; }
+  if (V[key] === to && !TW[key]) return;
+  TW[key] = {from:V[key], to, t0:performance.now() + (delay || 0), dur};
+  if (!raf) raf = requestAnimationFrame(tick);
+}
+function tick(now){
+  raf = 0; let active = false;
+  for (const k in TW){
+    const tw = TW[k], u = (now - tw.t0) / tw.dur;
+    if (u <= 0){ active = true; continue; }
+    if (u >= 1){ V[k] = tw.to; delete TW[k]; }
+    else { V[k] = tw.from + (tw.to - tw.from) * u; active = true; }
+  }
+  draw();
+  if (active) raf = requestAnimationFrame(tick);
+}
+function setStep(s, b, play){
+  s = clamp(s, 1, STEPS); b = s === 1 ? clamp(b, 0, 1) : 0;
+  if (s === STEPS && step !== STEPS) show = {...SHOW0};
+  step = s; beat = b;
+  const t = target(s, b), spec = play ? (PLAY[s + '.' + b] || {}) : null;
+  for (const k in t){
+    if (!spec){ go(k, t[k], 0); continue; }
+    const p = spec[k] || [400, 0];
+    go(k, t[k], p[0], p[1]);
+  }
+  writeText(play && !STILL ? (NOTE_WAIT[s + '.' + b] || 0) : 0);
+  draw();
+}
+const next = () => { if (step === 1 && beat === 0) setStep(1, 1, true); else if (step < STEPS) setStep(step + 1, 0, true); };
+const back = () => { if (step === 1) setStep(1, 0, false); else setStep(step - 1, step - 1 === 1 ? 1 : 0, false); };
+
+// ---- the words ----------------------------------------------------------------
+function texts(){
+  const c = D.course, L = lived(), left = leftToLine();
+  const unit = narrow ? 'row' : 'column';
+  const pct = Math.round(LECTURE_SHARE * 100);
+  const caveat = `This is life expectancy at birth under the death rates of ${D.e0.year}. It is not a forecast for someone who is ${age} today.`;
+  const livedA = {big:fmt(L), lab:'weeks lived'};
+  const leftB = {big:fmt(left), lab: narrow ? 'to the line' : `left before ${fmt1(D.e0.all)} years, the figure for women and men together`};
+  const phaseList = PHASES.map(p => `${p.label.toLowerCase()} ${p.from} to ${p.to}`).join('; ');
+  switch (step){
+    case 1: return beat === 0
+      ? {say:'What does this chart show?', note:'', aria:`${YEARS} identical squares in ${ROWS} rows of ${PER_ROW}. Nothing is labelled yet.`}
+      : {say:`One life. ${YEARS} years, a square for each.`, note:`Each row is ${word(PER_ROW)} years.`,
+         A:{big:fmt(YEARS), lab:'years'}, aria:`${YEARS} squares, one per year of a life of ${YEARS} years, ${PER_ROW} to a row.`};
+    case 2: return {say:'The same life in months.', note:`Every year is now ${MPY} squares. ${fmt(N_MONTHS)} in all.`,
+         A:{big:fmt(N_MONTHS), lab:'months'}, aria:`${fmt(N_MONTHS)} squares, one per month, in the same ${ROWS} rows of ${PER_ROW} years.`};
+    case 3: return {say:'The same life in weeks.', note:`Every year is now a ${unit} of ${WPY} squares. ${fmt(N_WEEKS)} in all, and they fit on one screen.`,
+         A:{big:fmt(N_WEEKS), lab:'weeks'}, aria:`${fmt(N_WEEKS)} squares, one per week: ${YEARS} ${unit}s of ${WPY}, one ${unit} per year of age.`};
+    case 4: return {say:'Now colour some of them.',
+         note:`One path through a life, true for many. Working life is drawn to ${MS.statePension}, the state pension age in ${MS.legalYear}.`,
+         A:{big:fmt(N_WEEKS), lab:'weeks'},
+         fine:`School from ${PHASES[1].from}, secondary school from ${PHASES[2].from} and studying to ${STUDY_TO} are usual ages, not data. State pension age: Rijksoverheid.`,
+         aria:`The same squares in six colours, each labelled, ages in years: ${phaseList}.`};
+    case 5: return {say:'Now mark a few single weeks.',
+         note: narrow ? `Dutch averages for ${MS.year}, for those who do marry or have a child.`
+                      : `Dutch averages for ${MS.year}, for those who do marry or have a child. Nobody's life has to look like this.`,
+         A:{big:fmt(sq(MS.leavingHome)), lab: narrow ? 'weeks a child is at home' : 'weeks a child lives at home, on average'},
+         fine:`Sources: ${MS.sources}.`,
+         aria:`Single weeks are ringed and labelled. Voting and driving alone from ${MS.voting}, driving test from ${MS.drivingTest}. Moving out at ${fmt1(MS.leavingHome)} on average. First child for mothers at ${fmt1(MS.firstChild)} on average. First marriage at ${fmt1(MS.firstMarriageWomen)} for women and ${fmt1(MS.firstMarriageMen)} for men, for those who marry. That child moves out ${fmt1(MS.leavingHome)} years later, at ${fmt1(MS.childLeaves)}. State pension from ${MS.statePension}.`};
+    case 6: return {say:'You are here.', note:`${fmt(L)} weeks are behind you: the bright ones. Set the slider to your own age.`,
+         A:livedA, B:{big:fmt(N_WEEKS - L), lab:`of ${fmt(N_WEEKS)} still to come`},
+         aria:`At age ${age}, ${fmt(L)} of the ${fmt(N_WEEKS)} squares are bright and ${fmt(N_WEEKS - L)} are dim.`};
+    case 7: return {say:'An average Dutch life ends here.',
+         note: narrow ? `Life expectancy at birth under the death rates of ${D.e0.year}. Not a forecast for someone who is ${age} today.`
+                      : `Life expectancy at birth in ${D.e0.year}: ${fmt1(D.e0.women)} years for women, ${fmt1(D.e0.men)} for men.`,
+         A:livedA, B:leftB, fine:caveat,
+         aria:`Two lines mark life expectancy at birth in the Netherlands in ${D.e0.year}: ${fmt1(D.e0.women)} years for women and ${fmt1(D.e0.men)} for men. ${caveat}`};
+    case 8: return {say:`This course is ${word(c.weeks)} of these squares.`,
+         note:`${c.firstLabel} to ${c.lastLabel}. This lecture is a sliver of the last one.`,
+         A:{big:fmt(c.weeks), lab:narrow ? 'course weeks' : 'squares: this course'},
+         B:{big:`${pct}%`, lab:narrow ? 'of a square: this lecture' : `of one square: this lecture, ${c.lectureMinutes} minutes`},
+         aria:`${cap(word(c.weeks))} squares are ringed: the ${word(c.weeks)} teaching weeks of this course, drawn as the last ${word(c.weeks)} weeks before today. This lecture is ${c.lectureMinutes} minutes, about ${pct}% of one square.`};
+    default: {
+      const say = titleMode === 'left' ? `You have about <b>${fmt(about(left))}</b> weeks left.`
+                                       : `<b>${shareWords(L / LINE.all)}</b> is already behind you.`;
+      return {say, note:'Two true titles for the same squares. The squares did not change. The title did.',
+         A:livedA, B:{big:fmt(left), lab: narrow ? 'to the line' : `left before ${fmt1(D.e0.all)} years`},
+         aria:`${say.replace(/<[^>]+>/g, '')} The same squares under another title. At age ${age}: ${fmt(L)} weeks lived, ${fmt(left)} left before ${fmt1(D.e0.all)} years.`};
+    }
+  }
+}
+let noteTimer = 0;
+function writeText(noteWait){
+  const t = texts();
+  $('say').innerHTML = t.say;
+  const note = $('note'); note.textContent = t.note; clearTimeout(noteTimer);
+  if (noteWait){ note.classList.add('wait'); noteTimer = setTimeout(() => note.classList.remove('wait'), noteWait); }
+  else note.classList.remove('wait');
+  for (const [id, s] of [['A', t.A], ['B', t.B]]){
+    $('stat' + id).hidden = !s;
+    if (s){ $('big' + id).textContent = s.big; $('big' + id).className = 'big ' + (s.cls || ''); $('lab' + id).textContent = s.lab; }
+  }
+  $('fine').hidden = !t.fine; $('fine').textContent = t.fine || '';
+  $('ageBox').hidden = step < 6; $('titles').hidden = $('shows').hidden = step < STEPS;
+  $('ageOut').textContent = age;
+  $('cv').setAttribute('aria-label', t.aria);
+  $('live').textContent = t.say.replace(/<[^>]+>/g, '') + ' ' + t.note;
+  const idea = `After Tim Urban, Your Life in Weeks,${narrow ? ' ' : '<br>'}Wait But Why, 2014`;
+  $('credit').innerHTML = step >= 4 ? `${idea}${narrow ? ' · ' : '<br>'}Data: CBS, Eurostat, Rijksoverheid, Kiesraad` : idea;
+  $('back').disabled = step === 1 && beat === 0;
+  $('next').disabled = step === STEPS;
+  $('next').classList.toggle('pulse', step === 1 && beat === 0 && !STILL);
+  document.body.classList.toggle('last', step === STEPS);
+  [...$('dots').children].forEach((b, i) => { b.classList.toggle('on', i + 1 === step); b.classList.toggle('done', i + 1 < step); });
+  document.querySelectorAll('[data-title]').forEach(b => b.setAttribute('aria-pressed', b.dataset.title === titleMode));
+  document.querySelectorAll('[data-show]').forEach(b => b.setAttribute('aria-pressed', !!show[b.dataset.show]));
+}
+
+// ---- layout -------------------------------------------------------------------
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, S = 1, narrow = false;
+let G = {};      // weeks grid: x, y, p (pitch), g (gap), w, h
+let Y = {};      // years and months views
+function layout(){
+  W = window.innerWidth; H = window.innerHeight; dpr = Math.max(1, window.devicePixelRatio || 1);
+  narrow = W < 640;
+  document.body.classList.toggle('narrow', narrow);
+  S = narrow ? 1 : clamp(Math.min(W / 1280, H / 680), .62, 1.6);
+  document.documentElement.style.fontSize = (16 * S) + 'px';
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  let stage;
+  if (!narrow){
+    const pad = 28 * S, top = 114 * S, bottom = 42 * S, leftW = 296 * S;
+    const p = Math.floor(Math.min((W - 2 * pad - leftW) / YEARS, (H - top - bottom) / WPY));
+    const w = YEARS * p, h = WPY * p;
+    G = {p, g: p >= 9 ? 2 : 1, w, h, x: Math.round(W - pad - w), y: Math.round(top + (H - top - bottom - h) * .35)};
+    stage = {x:G.x, y:G.y, w:G.w, h:G.h};
+    const side = $('side'), ctl = $('ctl');
+    side.style.cssText = `left:${pad}px; top:${G.y - 4 * S}px; width:${G.x - pad - 44 * S}px`;
+    ctl.style.cssText = `left:${pad}px; bottom:${76 * S}px; width:${Math.min(G.x - pad - 60 * S, 250 * S)}px`;
+    $('credit').style.cssText = `width:${G.x - pad - 44 * S}px`;
+  } else {
+    const pad = 16, top = 136, bottom = 168;
+    const p = Math.max(4, Math.floor(Math.min((W - 2 * pad - 22) / WPY, (H - top - bottom) / YEARS)));
+    const w = WPY * p, h = YEARS * p;
+    G = {p, g:1, w, h, x: Math.round((W - w) / 2 + 9), y: top};
+    stage = {x:pad + 22, y:top, w:W - 2 * pad - 22, h:h};
+    $('side').style.cssText = `left:${pad}px; right:${pad}px; top:${top - 32}px`;
+    $('ctl').style.cssText = `left:${pad}px; right:${pad}px; bottom:80px`;
+    $('credit').style.cssText = '';
+  }
+  // years: ten to a row. months: the same block, each year 4 by 3, rows closed up
+  const yp = Math.floor(Math.min(stage.w / PER_ROW, stage.h / ROWS));
+  const gap = Math.max(3, Math.round(yp * .14)), sq = yp - gap;
+  const mp = sq / MCOLS, mg = Math.max(1, Math.round(mp * .17));
+  const mrow = MROWS * mp + gap;
+  Y = {yp, gap, sq, mp, mg, mrow,
+       x: stage.x + (stage.w - (PER_ROW * yp - gap)) / 2,
+       y: stage.y + (stage.h - (ROWS * yp - gap)) / 2,
+       my: stage.y + (stage.h - (ROWS * mrow - gap)) / 2};
+}
+// rectangles: [x, y, w, h]
+const yearRect  = y => [Y.x + (y % PER_ROW) * Y.yp, Y.y + Math.floor(y / PER_ROW) * Y.yp, Y.sq, Y.sq];
+function tileRect(y, i){      // the year's square cut into 12 tiles, no gaps
+  const r = yearRect(y), tw = Y.sq / MCOLS, th = Y.sq / MROWS;
+  return [r[0] + (i % MCOLS) * tw, r[1] + Math.floor(i / MCOLS) * th, tw, th];
+}
+const monthRect = (y, i) => [Y.x + (y % PER_ROW) * Y.yp + (i % MCOLS) * Y.mp + Y.mg / 2,
+                             Y.my + Math.floor(y / PER_ROW) * Y.mrow + Math.floor(i / MCOLS) * Y.mp, Y.mp - Y.mg, Y.mp - Y.mg];
+// the top left corner of the square for week w of year y; fractions allowed
+const cell = (y, w) => narrow ? {x:G.x + w * G.p, y:G.y + y * G.p} : {x:G.x + y * G.p, y:G.y + w * G.p};
+const lerpR = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t];
+
+// ---- colour -------------------------------------------------------------------
+const BG = [11, 16, 34], BASE = [44, 54, 90], BASE_Y = [72, 86, 134], WARM = [255, 197, 110], INK = [243, 236, 220];
+const INK2 = [201, 198, 192];
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const css = (c, a) => a === undefined ? `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})` : `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const FONT = '"Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif';
+
+// ---- drawing ------------------------------------------------------------------
+function draw(){
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const z = V.z;
+  ctx.fillStyle = css(mix(BASE_Y, BASE, z / 2));
+  if (z < 1) drawYearsToMonths(z); else if (z < 2) drawMonthsToWeeks(z - 1); else drawWeeks();
+  drawDecades(V.ans * clamp(1 - (z - 1) * 8, 0, 1), clamp(z, 0, 1));
+  drawAxis(clamp((z - 1.75) / .25, 0, 1));
+  if (z >= 2){
+    if (V.miles > 0) drawSpan(V.miles);
+    if (V.line > 0) drawLines(V.line);
+    for (let k = 0; k < NP; k++) drawPhaseLabel(k, V.phOn * clamp(V['ph' + k] * 1.6, 0, 1) * (1 - V.course));
+    if (V.miles > 0) drawMilestones(V.miles);
+    if (V.here > 0) drawHere(V.here);
+    if (V.course > 0) drawCourse(V.course);
+  }
+}
+function drawYearsToMonths(p){
+  const ST = .5, far = (PER_ROW - 1) + (ROWS - 1);
+  for (let y = 0; y < YEARS; y++){
+    const d = ((y % PER_ROW) + Math.floor(y / PER_ROW)) / far;
+    const t = ease(clamp(p * (1 + ST) - ST * d, 0, 1));
+    if (t === 0){ const r = yearRect(y); ctx.fillRect(r[0], r[1], r[2], r[3]); continue; }
+    for (let i = 0; i < MPY; i++){ const r = lerpR(tileRect(y, i), monthRect(y, i), t); ctx.fillRect(r[0], r[1], r[2], r[3]); }
+  }
+}
+function weekRect(y, w){ const c = cell(y, w), s = G.p - G.g; return [c.x, c.y, s, s]; }
+function drawMonthsToWeeks(p){
+  const ST = 1.6;
+  for (let y = 0; y < YEARS; y++){
+    const t = ease(clamp(p * (1 + ST) - ST * y / (YEARS - 1), 0, 1));
+    if (t === 0){ for (let i = 0; i < MPY; i++){ const r = monthRect(y, i); ctx.fillRect(r[0], r[1], r[2], r[3]); } continue; }
+    for (let w = 0; w < WPY; w++){
+      const r = lerpR(monthRect(y, Math.floor(w * MPY / WPY)), weekRect(y, w), t);
+      ctx.fillRect(r[0], r[1], r[2], r[3]);
+    }
+  }
+}
+const PHASE_OF = new Uint8Array(N_WEEKS);
+for (let k = 0; k < NP; k++) for (let i = sq(PHASES[k].from); i < sq(PHASES[k].to); i++) PHASE_OF[i] = k;
+function drawWeeks(){
+  const L = lived(), s = G.p - G.g, c0 = L - D.course.weeks;
+  const far = c => mix(c, BG, .55 * V.line);                 // after the women's line
+  // per phase: [lived, to come, to come after the line], with and without the phase colours
+  const plain = mix(BASE, WARM, V.lived), cols = [], span = [], from = [];
+  for (let k = 0; k < NP; k++){
+    const full = PHASES[k].col, dimmed = mix(full, BASE, .74);
+    const fut = mix(BASE, mix(full, dimmed, V.lived), V.phOn);
+    cols.push([css(mix(plain, full, V.phOn)), css(fut), css(far(fut))]);
+    from.push(sq(PHASES[k].from)); span.push((sq(PHASES[k].to) - from[k]) * V['ph' + k]);
+  }
+  const base = css(BASE), baseFar = css(far(BASE)), course = css(mix(mix(plain, PHASES[PHASE_OF[Math.max(0, c0)]].col, V.phOn), INK, V.course));
+  const lv = V.lived > 0, plainCss = css(plain);
+  let last = '';
+  for (let y = 0; y < YEARS; y++) for (let w = 0; w < WPY; w++){
+    const idx = y * WPY + w, k = PHASE_OF[idx], shown = idx - from[k] < span[k];
+    let col;
+    if (lv && idx < L) col = V.course > 0 && idx >= c0 ? course : shown ? cols[k][0] : plainCss;
+    else if (!shown) col = idx >= LINE.women ? baseFar : base;
+    else col = cols[k][idx >= LINE.women ? 2 : 1];
+    if (col !== last){ ctx.fillStyle = col; last = col; }
+    const c = cell(y, w); ctx.fillRect(c.x, c.y, s, s);
+  }
+}
+function label(str, x, y, o){
+  o = o || {};
+  ctx.font = `${o.weight || 500} ${(o.size || 13.5) * S}px ${FONT}`;
+  ctx.textAlign = o.align || 'left'; ctx.textBaseline = o.base || 'middle';
+  if (o.plate){
+    const w = ctx.measureText(str).width, h = (o.size || 13.5) * S + 7, px = 5;
+    const x0 = ctx.textAlign === 'right' ? x - w - px : ctx.textAlign === 'center' ? x - w / 2 - px : x - px;
+    ctx.fillStyle = css(BG, .9 * (o.alpha === undefined ? 1 : o.alpha));
+    ctx.fillRect(x0, y - h / 2, w + 2 * px, h);
+  }
+  ctx.fillStyle = css(o.color || INK, o.alpha === undefined ? 1 : o.alpha);
+  ctx.fillText(str, x, y);
+}
+const MUTED = [138, 147, 173];
+function drawDecades(a, zm){          // years and months views: the age at the start of each row
+  if (a <= 0) return;
+  const rowH = Y.yp + (Y.mrow - Y.yp) * zm, y0 = Y.y + (Y.my - Y.y) * zm, h = Y.sq + (MROWS * Y.mp - Y.mg - Y.sq) * zm;
+  for (let r = 0; r < ROWS; r++)
+    label(String(r * PER_ROW), Y.x - 10 * S, y0 + r * rowH + h / 2, {align:'right', color:MUTED, alpha:a, size:narrow ? 12 : 14});
+  label('age', Y.x - 10 * S, y0 - (narrow ? 10 : 12 * S), {align:'right', color:MUTED, alpha:a, size:narrow ? 12 : 14});
+}
+function drawAxis(a){                 // weeks view: age every ten years
+  if (a <= 0) return;
+  ctx.strokeStyle = css(MUTED, .7 * a); ctx.lineWidth = 1;
+  for (let yr = 0; yr <= YEARS; yr += 10){
+    const c = cell(yr, 0);
+    ctx.beginPath();
+    if (!narrow){
+      const x = Math.round(c.x - G.g / 2) + .5, y = G.y + G.h;
+      ctx.moveTo(x, y + 1); ctx.lineTo(x, y + 6 * S); ctx.stroke();
+      label(String(yr), x, y + 17 * S, {align:'center', color:MUTED, alpha:a, size:13.5});
+    } else {
+      const y = Math.round(c.y - G.g / 2) + .5;
+      ctx.moveTo(G.x - 2, y); ctx.lineTo(G.x - 6, y); ctx.stroke();
+      if (yr < YEARS) label(String(yr), G.x - 9, y, {align:'right', color:MUTED, alpha:a, size:12});
+    }
+  }
+  if (!narrow){
+    label('age', G.x - 12 * S, G.y + G.h + 17 * S, {align:'right', color:MUTED, alpha:a, size:13.5});
+    label('week 1', G.x - 12 * S, G.y + G.p / 2, {align:'right', color:MUTED, alpha:a, size:13.5});
+    label(String(WPY), G.x - 12 * S, G.y + G.h - G.p / 2, {align:'right', color:MUTED, alpha:a, size:13.5});
+  } else {
+    ctx.save(); ctx.translate(G.x - 15, G.y + 45 * G.p); ctx.rotate(-Math.PI / 2);   // "age", read upwards, between two ticks
+    label('age', 0, 0, {align:'center', color:MUTED, alpha:a, size:12});
+    ctx.restore();
+  }
+}
+// Phase names. Wide: the four narrow bands carry theirs turned, reading upwards
+// from the bottom of the band; the two wide ones carry theirs flat. Phone: flat,
+// at the right end of the band.
+const PH_FLAT = {4:[55.6, 48.6], 5:[68.6, 48.6]};      // [year, week] of the left end of a flat name
+const PH_ROW  = {4:60, 5:73};                                 // phone: the row a name sits on, if not the middle
+function drawPhaseLabel(k, a){
+  if (a <= 0) return;
+  const P = PHASES[k], mid = (P.from + P.to) / 2;
+  if (narrow){
+    const c = cell(PH_ROW[k] || mid, WPY);
+    label(P.label, c.x - 6, c.y, {align:'right', alpha:a, weight:700, size:13, plate:true});
+    return;
+  }
+  if (PH_FLAT[k]){
+    const c = cell(PH_FLAT[k][0], PH_FLAT[k][1]);
+    label(P.label, c.x, c.y, {alpha:a, weight:700, size:15, plate:true});
+    return;
+  }
+  const c = cell(mid, WPY - 1.2);
+  ctx.save(); ctx.translate(c.x - G.g / 2, c.y); ctx.rotate(-Math.PI / 2);
+  label(P.label, 0, 0, {alpha:a, weight:700, size:14.5, plate:true});
+  ctx.restore();
+}
+// ---- single weeks ---------------------------------------------------------------
+// at: the age. W / N: where the label goes, wide and phone: [year, week] of the
+// text's near end, then 'l' (text runs right from there) or 'r' (text ends
+// there). how: 'v' leader goes along the age column first, then across;
+// 'd' straight. On a phone a label is one line: title + short.
+const one = v => fmt1(v);
+const MILES = [
+  // voting and driving alone start at the same age (the build checks both), so they share a week
+  {at:MS.voting, title:'Voting, driving alone', sub:`from ${MS.voting}; driving test from ${MS.drivingTest}`, short:`${MS.voting}`,
+   W:[20, 5, 'l', 'v'], N:[20.4, 4, 'l', 'd']},
+  {at:MS.leavingHome, title:'Moving out', sub:`${one(MS.leavingHome)} on average`, short:one(MS.leavingHome),
+   W:[21.6, 20.5, 'r', 'd'], N:[24.3, 18.5, 'r', 'd']},
+  {at:MS.firstChild, title:'First child', sub:`mothers, ${one(MS.firstChild)} on average`, short:one(MS.firstChild),
+   W:[28.6, 27.2, 'r', 'd'], N:[28.6, 29.5, 'l', 'd']},
+  {at:MS.firstMarriageWomen, title:'First marriage', sub:`women ${one(MS.firstMarriageWomen)}, men ${one(MS.firstMarriageMen)}, for those who marry`, short:`women ${one(MS.firstMarriageWomen)}`,
+   W:[38.6, 1.7, 'l', 'd'], N:[32.6, 4, 'l', 'd']},
+  {at:MS.firstMarriageMen, title:'', sub:'', short:`men ${one(MS.firstMarriageMen)}`, join:[38.0, 3.9],
+   N:[36.6, 9, 'l', 'd']},
+  {at:MS.childLeaves, title:'The child moves out', sub:`${one(MS.leavingHome)} years later`, short:'',
+   W:[56, 40.5, 'l', 'd'], N:[55.2, 44.5, 'r', 'd']},
+  {at:MS.statePension, title:'State pension', sub:`from ${MS.statePension}`, short:`${MS.statePension}`,
+   W:[69, 9, 'l', 'v'], N:[69.2, 4, 'l', 'd']}
+];
+const SPAN = {from:MS.firstChild, to:MS.childLeaves, title:'A child at home', sub:`${one(MS.leavingHome)} years on average`,
+              W:[42, 33.5], N:[41.5, 26]};
+const centre = idx => { const c = cell(Math.floor(idx / WPY), idx % WPY), h = (G.p - G.g) / 2; return {x:c.x + h, y:c.y + h}; };
+function drawSpan(a){               // the weeks from the first child to the week that child moves out
+  const i0 = sq(SPAN.from), i1 = sq(SPAN.to) + 1, h = G.g / 2;
+  const y0 = Math.floor(i0 / WPY), w0 = i0 % WPY, y1 = Math.floor(i1 / WPY), w1 = i1 % WPY;
+  const pts = [[y0, w0], [y0 + 1, w0], [y0 + 1, 0], [y1 + 1, 0], [y1 + 1, w1], [y1, w1], [y1, WPY], [y0, WPY]];
+  ctx.beginPath();
+  pts.forEach((p, i) => { const c = cell(p[0], p[1]); if (i) ctx.lineTo(c.x - h, c.y - h); else ctx.moveTo(c.x - h, c.y - h); });
+  ctx.closePath();
+  ctx.fillStyle = css(INK, .13 * a); ctx.fill();
+  ctx.strokeStyle = css(BG, .9 * a); ctx.lineWidth = 3.5; ctx.stroke();
+  ctx.strokeStyle = css(INK, .95 * a); ctx.lineWidth = 1.5; ctx.stroke();
+}
+function twoLine(title, sub, x, y, align, a){     // a title and a line under it on one plate; y is the title's middle
+  ctx.font = `700 ${15.5 * S}px ${FONT}`; const w1 = ctx.measureText(title).width;
+  ctx.font = `500 ${13.5 * S}px ${FONT}`; const w2 = ctx.measureText(sub).width;
+  const w = Math.max(w1, w2) + 12, x0 = align === 'r' ? x - w + 6 : align === 'c' ? x - w / 2 : x - 6;
+  ctx.fillStyle = css(BG, .9 * a); ctx.fillRect(x0, y - 12 * S, w, 43 * S);
+  const al = align === 'r' ? 'right' : align === 'c' ? 'center' : 'left';
+  label(title, x, y, {align:al, alpha:a, weight:700, size:15.5});
+  label(sub, x, y + 19 * S, {align:al, alpha:a, size:13.5, color:INK2});
+}
+function drawMilestones(a){
+  const s = G.p - G.g, R = narrow ? 5.5 : G.p * .95;
+  const line = pts => {
+    for (const [col, lw] of [[css(BG, .85 * a), 4], [css(INK, a), 1.25]]){
+      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.beginPath();
+      pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+    }
+  };
+  // leaders first, then rings, then words
+  const todo = [];
+  for (const m of MILES){
+    const c = centre(sq(m.at)), P = narrow ? m.N : m.W;
+    let end;
+    if (!narrow && m.join) end = cell(m.join[0], m.join[1]);
+    else if (P){ const t = cell(P[0], P[1]); end = {x:t.x + (P[2] === 'r' ? 4 : -4), y:t.y}; }
+    if (end){
+      const d = Math.hypot(end.x - c.x, end.y - c.y) || 1, from = {x:c.x + (end.x - c.x) * R / d, y:c.y + (end.y - c.y) * R / d};
+      if (P && P[3] === 'v' && !narrow) line([{x:c.x, y:c.y + R}, {x:c.x, y:end.y}, end]);
+      else line([from, end]);
+    }
+    todo.push({m, c, P});
+  }
+  for (const {c} of todo){
+    ctx.fillStyle = css(INK, a); ctx.fillRect(c.x - s / 2, c.y - s / 2, s, s);
+    ctx.strokeStyle = css(BG, .9 * a); ctx.lineWidth = 4.5; ctx.beginPath(); ctx.arc(c.x, c.y, R, 0, 7); ctx.stroke();
+    ctx.strokeStyle = css(INK, a); ctx.lineWidth = 1.75; ctx.beginPath(); ctx.arc(c.x, c.y, R, 0, 7); ctx.stroke();
+  }
+  for (const {m, P} of todo){
+    if (!P) continue;
+    const t = cell(P[0], P[1]);
+    if (narrow){
+      const txt = [m.title ? m.title.toLowerCase() : '', m.short].filter(Boolean).join(m.title ? ', ' : '');
+      label(txt, t.x + (P[2] === 'r' ? -6 : 6), t.y, {align:P[2] === 'r' ? 'right' : 'left', alpha:a, weight:700, size:12.5, plate:true});
+    } else if (m.title) twoLine(m.title, m.sub, t.x + (P[2] === 'r' ? -8 : 8), t.y, P[2], a);
+  }
+  const t = cell(narrow ? SPAN.N[0] : SPAN.W[0], narrow ? SPAN.N[1] : SPAN.W[1]);
+  if (narrow) label(`${SPAN.title.toLowerCase()}, ${one(MS.leavingHome)} years`, t.x, t.y, {align:'center', alpha:a, weight:700, size:12.5, plate:true});
+  else twoLine(SPAN.title, SPAN.sub, t.x, t.y, 'c', a);
+}
+function drawHere(a){
+  const c = cell(age, 0), s = G.p - G.g;
+  ctx.strokeStyle = css(INK, a); ctx.lineWidth = 1.5;
+  ctx.strokeRect(c.x - 1.75, c.y - 1.75, s + 3.5, s + 3.5);
+  if (!narrow){
+    const x = c.x + s / 2, y = G.y - 20 * S;
+    label('you are here', clamp(x, G.x + 40 * S, G.x + G.w - 40 * S), y, {align:'center', weight:700, size:15, alpha:a});
+    ctx.fillStyle = css(INK, a); ctx.beginPath();
+    ctx.moveTo(x - 4.5, G.y - 10 * S); ctx.lineTo(x + 4.5, G.y - 10 * S); ctx.lineTo(x, G.y - 4); ctx.fill();
+  } else {
+    label('you are here', c.x + G.p + 8, c.y + s / 2, {weight:700, size:13, alpha:a * (1 - V.miles), plate:true});   // gives way to the week labels
+  }
+}
+function drawLines(a){
+  for (const sex of ['men', 'women']){
+    const idx = LINE[sex], yr = Math.floor(idx / WPY), wk = idx % WPY, h = G.g / 2;
+    const A = cell(yr + 1, 0), B = cell(yr + 1, wk), C = cell(yr, wk), E = cell(yr, WPY);
+    ctx.strokeStyle = css(INK, .95 * a); ctx.lineWidth = 1.5; ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    if (!narrow){ ctx.moveTo(A.x - h, A.y - 5); ctx.lineTo(B.x - h, B.y - h); ctx.lineTo(C.x - h, C.y - h); ctx.lineTo(E.x - h, E.y + 3); }
+    else { ctx.moveTo(A.x - 4, A.y - h); ctx.lineTo(B.x - h, B.y - h); ctx.lineTo(C.x - h, C.y - h); ctx.lineTo(E.x + 3, E.y - h); }
+    ctx.stroke();
+    const num = fmt1(D.e0[sex]);
+    if (!narrow){
+      const left = sex === 'men', x = left ? C.x - h - 8 : A.x - h + 8, y = G.y + 2.2 * G.p;
+      const al = left ? 'right' : 'left';
+      ctx.font = `700 ${17 * S}px ${FONT}`; const w = Math.max(ctx.measureText(num).width, ctx.measureText(sex).width * 13.5 / 17);
+      ctx.fillStyle = css(BG, .88 * a); ctx.fillRect(left ? x - w - 5 : x - 5, y - 11 * S, w + 10, 42 * S);
+      label(sex, x, y, {align:al, alpha:a, size:13.5, color:[201, 198, 192]});
+      label(num, x, y + 19 * S, {align:al, alpha:a, size:17, weight:700});
+    } else {
+      const y = sex === 'men' ? C.y - 11 : A.y + 12;
+      label(`${sex} ${num}`, G.x + G.w - 6, y, {align:'right', alpha:a, size:13, weight:700, plate:true});
+    }
+  }
+}
+function drawCourse(a){
+  const c = D.course, n = c.weeks, L = lived(), s = G.p - G.g;
+  // the seven squares: the last seven before today, at the end of the year just finished
+  const first = cell(age - 1, WPY - n), lastC = cell(age - 1, WPY - 1);
+  const rx = first.x - 2.5, ry = first.y - 2.5, rw = lastC.x + s - first.x + 5, rh = lastC.y + s - first.y + 5;
+  const q = (narrow ? 30 : 38 * S), qg = narrow ? 4 : 6 * S, padP = narrow ? 12 : 16 * S;
+  const pw = n * q + (n - 1) * qg + 2 * padP, ph = padP + 22 * S + 10 * S + q + 26 * S + padP * .6;
+  let px, py;
+  ctx.globalAlpha = a;
+  ctx.strokeStyle = css(INK); ctx.lineWidth = 1.5;
+  ctx.strokeRect(rx, ry, rw, rh);
+  ctx.beginPath();
+  if (!narrow){
+    const right = age <= 44;
+    px = right ? cell(age + 3, 0).x : cell(age - 3, 0).x - pw;
+    py = Math.min(G.y + G.h - ph - G.p, ry + rh / 2 - ph * .62);
+    const ly = ry + rh / 2;
+    ctx.moveTo(right ? rx + rw : rx, ly); ctx.lineTo(right ? px : px + pw, ly);
+  } else {
+    px = G.x + G.w - pw - 4; py = cell(age + 4, 0).y;
+    ctx.moveTo(rx + rw / 2, ry + rh); ctx.lineTo(rx + rw / 2, py);
+  }
+  ctx.stroke();
+  ctx.fillStyle = css(BG, .96); ctx.fillRect(px, py, pw, ph);
+  ctx.strokeStyle = css(INK, .55); ctx.lineWidth = 1; ctx.strokeRect(px + .5, py + .5, pw - 1, ph - 1);
+  const tx = px + padP, ty = py + padP + 9 * S;
+  label('This course', tx, ty, {color:INK, weight:700, size:17});
+  if (!narrow) label(`${c.firstLabel} to ${c.lastLabel}`, px + pw - padP, ty + 1, {align:'right', color:[201, 198, 192], size:13.5});
+  const qy = ty + 13 * S + 10 * S;
+  ctx.fillStyle = css(INK);
+  for (let i = 0; i < n; i++) ctx.fillRect(tx + i * (q + qg), qy, q, q);
+  // this lecture: its share of the last square, at the right edge
+  const sw = Math.max(1.5, q * LECTURE_SHARE), sx = tx + (n - 1) * (q + qg) + q - sw;
+  ctx.fillStyle = css(BG); ctx.fillRect(sx - 1.5, qy, 1.5, q);
+  ctx.fillStyle = css(WARM); ctx.fillRect(sx, qy - 3, sw, q + 9 * S);
+  label(`this lecture, ${c.lectureMinutes} minutes`, sx + sw + 1, qy + q + 19 * S, {align:'right', size:13.5, weight:700, color:WARM});
+  ctx.globalAlpha = 1;
+}
+
+// ---- controls -----------------------------------------------------------------
+for (let i = 1; i <= STEPS; i++){
+  const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Step ' + i);
+  b.innerHTML = '<i></i>'; b.addEventListener('click', () => setStep(i, i === 1 ? 1 : 0, false)); $('dots').appendChild(b);
+}
+$('next').addEventListener('click', next);
+$('back').addEventListener('click', back);
+cv.addEventListener('click', next);
+const slider = $('age'); slider.min = AGE_MIN; slider.max = AGE_MAX; slider.value = age;
+$('ageMin').textContent = AGE_MIN; $('ageMax').textContent = AGE_MAX;
+slider.addEventListener('input', () => { age = +slider.value; writeText(0); draw(); });
+document.querySelectorAll('[data-title]').forEach(b => b.addEventListener('click', () => { titleMode = b.dataset.title; writeText(0); }));
+document.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.show; show[k] = !show[k];
+  if (k === 'course' && show.course) show.miles = false;      // the two would sit on top of each other
+  if (k === 'miles' && show.miles) show.course = false;
+  const t = target(step, beat); for (const key of ['phOn', 'miles', 'line', 'course']) go(key, t[key], 400, 0);
+  writeText(0); draw();
+}));
+window.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' || tag === 'BUTTON'){ if (!(e.key === 'PageDown' || e.key === 'PageUp')) return; }
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)){ e.preventDefault(); next(); }
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)){ e.preventDefault(); back(); }
+});
+window.addEventListener('resize', () => { layout(); writeText(0); draw(); });
+
+// ---- start --------------------------------------------------------------------
+layout();
+{
+  const qs = parseInt(Q.get('step'), 10);
+  if (qs >= 1 && qs <= STEPS && Q.has('play') && !STILL){      // ?step=N&play: play step N from the one before
+    if (qs === 1) setStep(1, 0, false); else setStep(qs - 1, 1, false);
+    next();
+  }
+  else if (qs >= 1 && qs <= STEPS) setStep(qs, 1, false);
+  else if (STILL) setStep(7, 0, false);
+  else setStep(1, 0, false);
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+</script>
+</body>
+</html>

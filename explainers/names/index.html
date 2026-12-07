@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>
+/* Inside a lecture deck this page fills a slide. A click here moves the
+   keyboard into this page, and the deck would then be stuck. So when the page
+   is embedded, the keys a deck is driven with go back to the deck; this page
+   is then driven with the mouse. In a text box, typing is left alone: only
+   Page Up and Page Down (a clicker's keys) go to the deck, and the arrows too
+   while the box is empty. Opened on its own, the page keeps all its keys. */
+(function () {
+  if (window.parent === window) return;
+  var KEYS = { ArrowRight: "next", ArrowDown: "next", PageDown: "next", " ": "next",
+               ArrowLeft: "prev", ArrowUp: "prev", PageUp: "prev" };
+  window.addEventListener("keydown", function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || !KEYS[e.key]) return;
+    var t = e.target, tag = t && t.tagName;
+    var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable);
+    if (typing) {
+      var page = e.key === "PageDown" || e.key === "PageUp";
+      var arrow = e.key === "ArrowRight" || e.key === "ArrowLeft";
+      if (!(page || (arrow && tag === "INPUT" && !t.value))) return;
+    }
+    e.preventDefault(); e.stopImmediatePropagation();
+    window.parent.postMessage({ dsvarDeck: KEYS[e.key] }, "*");
+  }, true);
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One line among thousands</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+  /* ==========================================================================
+     Week 7 lecture explainer — HIGHLIGHTING, LIVE: ONE NAME AMONG THOUSANDS.
+
+     US baby names, 1880 to 2017. Every name in the data is one thin grey line:
+     x is the year of birth, y is the share of that year's newborn girls (or
+     boys) who were given the name, read as "so many in every 1,000". Together
+     the lines are a texture, and nobody can read a texture. Then someone in
+     the room calls out a name, it is typed into the box, and that one line
+     turns coloured and thick, with a label written on the line at its peak.
+
+     Why it is in week 7. Highlighting is week 1's pop-out put to work (see
+     explainers/preattentive): a colour singleton is found without searching,
+     however many other marks there are. One coloured line among thousands of
+     grey ones is found at once for the same reason. And because only a few
+     lines can be coloured before the effect is gone, choosing which line to
+     colour is choosing the claim. The room chooses here, so the room makes the
+     claim. Up to four names at a time; a fifth replaces the oldest.
+
+     The vertical axis follows the highlighted names (its top is the highest
+     highlighted value, never below 2 in every 1,000), so a rare name still has
+     a shape. The grey lines are cut off at the top of the plot when that
+     happens. With nothing highlighted the axis shows everything.
+
+     The data. Social Security card applications in the United States, as
+     packaged in babynames 1.0.1 (CC0). Names given to fewer than five babies
+     of one sex in a year are not in the source at all. Kept here: every name
+     that was among the 500 most common of its sex in at least one year, with
+     all its years. That is 3,500 lines (1,937 girls' names, 1,563 boys'),
+     3,282 different names. data.js is made by R/build-week07-names.R.
+
+     A name that exists for girls and for boys (Jordan, Taylor) gets the line
+     of the sex it was more common for, and the label and the sentence under
+     the chart say which. The girls / boys / both switch only chooses which
+     grey lines are drawn behind it.
+
+     Unlike the other explainers, a click on empty space does nothing: there
+     is a text box and there are buttons, and a stray click must not move on.
+     The box is not focused on load either, so the deck keeps its arrow keys
+     until someone clicks into the box. Esc leaves the box.
+
+     #Linda,Emma preselects names (default: Linda, the lecture's worked
+     example). #- opens with nothing highlighted. ?dark for the dark ground.
+     2026-11-24.
+     ========================================================================== */
+  :root{
+    --ink:#1a1a17; --ink-2:#3a3a34; --ink-3:#5a5a52; --muted:#7a7a70; --faint:#9a9a90;
+    --hair:#e7e3d9; --border:#e0dcd0; --surface:#ffffff; --paper:#faf8f4;
+    --accent:#1e7c50; --accent-2:#2d9e87; --bad:#b4472f;
+    --grey-line:rgba(58,58,52,.13);
+    --c0:#1e7c50; --c1:#0072B2; --c2:#D55E00; --c3:#CC79A7;
+    --font:"Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  body.dark{
+    --ink:#e7ebea; --ink-2:#ccd8d6; --ink-3:#a2c5c0; --muted:#73a29b; --faint:#62928b;
+    --hair:#184d47; --border:#2a6660; --surface:#003732; --paper:#002a26;
+    --accent:#63ba8a; --accent-2:#90d49c; --bad:#e2846a;
+    --grey-line:rgba(162,197,192,.12);
+    --c0:#63ba8a; --c1:#6cb6e6; --c2:#f2a05c; --c3:#e6a6cb;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:var(--font); background:transparent; color:var(--ink);
+       overflow:hidden; -webkit-tap-highlight-color:transparent;
+       display:flex; flex-direction:column}
+  .head{flex:0 0 auto; padding:13px 20px 4px}
+  .row{display:flex; align-items:baseline; gap:14px}
+  .kick{font-size:11px; font-weight:700; letter-spacing:.1em; color:var(--accent); text-transform:uppercase}
+  .task{font-size:15px; font-weight:700}
+  .ctrl{display:flex; align-items:center; gap:10px; margin-top:8px; min-height:34px}
+  .box{position:relative; flex:0 0 210px}
+  .box input{width:100%; height:34px; padding:0 10px; font:500 16px var(--font); color:var(--ink);
+       background:var(--surface); border:1.5px solid var(--border); border-radius:6px; outline:none}
+  .box input:focus{border-color:var(--accent)}
+  .box input::placeholder{color:var(--faint); font-weight:400}
+  .sugg{position:absolute; z-index:5; left:0; right:0; top:37px; margin:0; padding:3px; list-style:none;
+       background:var(--surface); border:1px solid var(--border); border-radius:6px;
+       box-shadow:0 6px 18px rgba(0,0,0,.14); display:none}
+  .sugg.on{display:block}
+  .sugg li{padding:4px 8px; font-size:14px; border-radius:4px; cursor:pointer;
+       display:flex; justify-content:space-between; gap:8px; align-items:baseline}
+  .sugg li small{font-size:11px; color:var(--muted)}
+  .sugg li.act, .sugg li:hover{background:var(--hair)}
+  .chips{flex:1 1 auto; display:flex; gap:7px; min-width:0; flex-wrap:nowrap; overflow:hidden}
+  .chip{flex:0 1 auto; min-width:0; display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 4px 0 9px;
+       font:700 13px var(--font); color:var(--ink); background:var(--surface);
+       border:1.5px solid var(--border); border-radius:14px}
+  .chip span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .chip i{flex:0 0 auto; width:14px; height:4px; border-radius:2px; background:var(--col)}
+  .chip button{all:unset; flex:0 0 auto; cursor:pointer; width:20px; height:20px; line-height:19px; text-align:center;
+       border-radius:10px; font-size:15px; font-weight:500; color:var(--muted)}
+  .chip button:hover{background:var(--hair); color:var(--ink)}
+  .seg{flex:0 0 auto; display:inline-flex; border:1.5px solid var(--border); border-radius:6px; overflow:hidden}
+  .seg button, .clear{all:unset; cursor:pointer; font:500 12px var(--font); color:var(--ink-3);
+       padding:0 10px; height:28px; line-height:28px}
+  .seg button + button{border-left:1px solid var(--border)}
+  .seg button.on{background:var(--accent); color:var(--surface); font-weight:700}
+  .clear{flex:0 0 auto; border:1.5px solid var(--border); border-radius:6px; height:28px}
+  .clear:hover, .seg button:not(.on):hover{background:var(--hair)}
+  .lbl{font-size:11px; color:var(--muted); flex:0 0 auto}
+  @media (max-width:1000px){ .lbl{display:none} .box{flex-basis:170px} .chips{gap:5px} }
+  .stage{flex:1 1 auto; min-height:0; position:relative}
+  canvas{position:absolute; inset:0; width:100%; height:100%; display:block}
+  .foot{flex:0 0 auto; padding:8px 20px 11px; border-top:1px solid var(--hair)}
+  .now{font-size:12.5px; line-height:1.4; color:var(--ink); min-height:18px}
+  .now b{font-weight:700}
+  .note{font-size:11.5px; line-height:1.45; color:var(--ink-3); margin-top:2px}
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="row">
+    <div class="kick">Highlighting, live</div>
+    <div class="task" id="task">Type a name.</div>
+  </div>
+  <div class="ctrl">
+    <div class="box">
+      <input id="q" type="text" placeholder="A name, then Enter" autocomplete="off" autocapitalize="off"
+             autocorrect="off" spellcheck="false" maxlength="24" aria-label="A first name">
+      <ul class="sugg" id="sugg"></ul>
+    </div>
+    <div class="chips" id="chips"></div>
+    <span class="lbl">Grey lines:</span>
+    <div class="seg" id="seg">
+      <button type="button" data-m="F">girls</button><button type="button" data-m="M">boys</button><button type="button" data-m="B" class="on">both</button>
+    </div>
+    <button type="button" class="clear" id="clear">Clear</button>
+  </div>
+</div>
+<div class="stage" id="stage"><canvas id="cv"></canvas></div>
+<div class="foot">
+  <div class="now" id="now"></div>
+  <div class="note" id="note"></div>
+</div>
+<script src="data.js"></script>
+<script>
+// ---------------------------------------------------------------- the data
+// Values are round(share * 100000): 5500 is 55 in every 1,000.
+const D = NAMES_DATA, Y0 = D.from, Y1 = D.to;
+const S = D.series.map(([name, sex, first, v]) => {
+  let max = 0, pi = 0, sum = 0;
+  for (let i = 0; i < v.length; i++) { sum += v[i]; if (v[i] > max) { max = v[i]; pi = i; } }
+  return { name, sex, first, v, max, sum, peakYear: first + pi,
+           end: first + v.length - 1 === Y1 ? v[v.length - 1] : 0 };
+});
+const BY = new Map();                       // lower-case name -> { name, F, M, top }
+for (const s of S) {
+  const k = s.name.toLowerCase();
+  let e = BY.get(k); if (!e) { e = { key: k, name: s.name, top: 0 }; BY.set(k, e); }
+  e[s.sex] = s; e.top = Math.max(e.top, s.max);
+}
+const ENTRIES = [...BY.values()].sort((a, b) => b.top - a.top);
+const COUNT = { F: S.filter(s => s.sex === 'F').length, M: S.filter(s => s.sex === 'M').length };
+COUNT.B = COUNT.F + COUNT.M;
+const MAXV = { F: 0, M: 0 };
+for (const s of S) MAXV[s.sex] = Math.max(MAXV[s.sex], s.max);
+MAXV.B = Math.max(MAXV.F, MAXV.M);
+
+const MAXSEL = 4, FLOOR = 200, HEADROOM = 1.04, TWEEN = 600;
+const nf = n => n.toLocaleString('en-US');
+const who = sex => sex === 'F' ? 'girls' : 'boys';
+
+// ---------------------------------------------------------------- state
+let mode = 'B';                 // which grey lines: F, M or B(oth)
+let sel = [];                   // [{ key, slot }], oldest first
+let yMax = MAXV.B * HEADROOM, tween = null, missing = null;
+
+// The line for a name: if it has one for girls and one for boys, the one for
+// the sex it was more common for (the larger sum of yearly shares).
+function lineOf(e) {
+  if (e.F && e.M) return e.F.sum >= e.M.sum ? e.F : e.M;
+  return e.F || e.M;
+}
+function targetMax() {
+  if (!sel.length) return MAXV[mode] * HEADROOM;
+  let m = 0; for (const x of sel) m = Math.max(m, lineOf(BY.get(x.key)).max);
+  return Math.max(m * HEADROOM, FLOOR);
+}
+
+// "55 in every 1,000 girls". Small shares move to 10,000 or 100,000 so that
+// the number in front stays a number people can picture.
+function words(v, sex) {
+  const t1 = x => String(Math.round(x * 10) / 10);
+  let n, per;
+  if (v >= 950)      { n = String(Math.round(v / 100)); per = '1,000'; }
+  else if (v >= 95)  { n = t1(v / 100); per = '1,000'; }
+  else if (v >= 9.5) { n = t1(v / 10);  per = '10,000'; }
+  else               { n = String(v);   per = '100,000'; }
+  return n + ' in every ' + per + ' ' + who(sex);
+}
+
+// ---------------------------------------------------------------- canvas
+const stage = document.getElementById('stage'), cv = document.getElementById('cv');
+const ctx = cv.getContext('2d'), off = document.createElement('canvas'), octx = off.getContext('2d');
+const M = { l: 92, r: 24, t: 30, b: 26 };
+let W = 0, H = 0, dpr = 1, greyMs = 0, CSS = {};
+const FONT = '"Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif';
+
+function readCSS() {
+  const g = getComputedStyle(document.body), v = n => g.getPropertyValue(n).trim();
+  CSS = { ink: v('--ink'), ink3: v('--ink-3'), muted: v('--muted'), hair: v('--hair'),
+          grey: v('--grey-line'), col: [v('--c0'), v('--c1'), v('--c2'), v('--c3')] };
+}
+const X = yr => M.l + (yr - Y0) / (Y1 - Y0) * (W - M.l - M.r);
+const Yp = (v, ym) => M.t + (H - M.t - M.b) * (1 - v / ym);
+
+// The grey layer: every line of the chosen set, drawn once to an offscreen
+// canvas and reused until the axis or the switch changes. `thin` draws every
+// thin-th line only; it is used while the axis is moving on a slow machine.
+function renderGrey(ym, thin) {
+  const t0 = performance.now();
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  octx.clearRect(0, 0, W, H);
+  octx.save();
+  octx.beginPath(); octx.rect(M.l - 1, M.t, W - M.l - M.r + 2, H - M.t - M.b + 1); octx.clip();
+  // Zoomed in, far more lines cross every pixel, so each one is drawn fainter:
+  // the grey has to stay a texture.
+  octx.globalAlpha = Math.max(.36, Math.min(1, .36 + .64 * Math.log(ym / FLOOR) / Math.log(MAXV.B / FLOOR)));
+  octx.strokeStyle = CSS.grey; octx.lineWidth = thin > 1 ? 1 : .75; octx.lineJoin = 'round';
+  const ph = H - M.t - M.b, dx = (W - M.l - M.r) / (Y1 - Y0), base = M.t + ph, k = ph / ym;
+  for (let i = 0; i < S.length; i += thin) {
+    const s = S[i];
+    if (mode !== 'B' && s.sex !== mode) continue;
+    const v = s.v, x0 = M.l + (s.first - Y0) * dx;
+    octx.beginPath();
+    if (s.max * k < .6) {                     // flatter than a pixel: one stroke
+      octx.moveTo(x0, base - s.max * k / 2); octx.lineTo(x0 + (v.length - 1) * dx, base - s.max * k / 2);
+    } else {
+      let pen = false;
+      for (let j = 0; j < v.length; j++) {
+        // far above the top of the plot on both sides: nothing to draw
+        if (v[j] > ym * 1.5 && (j === 0 || v[j - 1] > ym * 1.5) && (j === v.length - 1 || v[j + 1] > ym * 1.5)) { pen = false; continue; }
+        const x = x0 + j * dx, y = base - v[j] * k;
+        if (pen) octx.lineTo(x, y); else { octx.moveTo(x, y); pen = true; }
+      }
+    }
+    octx.stroke();
+  }
+  octx.restore();
+  if (thin === 1) { greyMs = performance.now() - t0; document.documentElement.dataset.greyMs = greyMs.toFixed(1); }
+}
+
+function niceStep(x) {
+  const p = Math.pow(10, Math.floor(Math.log10(x))), m = x / p;
+  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
+}
+
+function hit(a, b, gap) {
+  return a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+}
+
+// Does a highlighted line run through this box?
+function crossed(b, it) {
+  const s = it.s, dx = (W - M.l - M.r) / (Y1 - Y0);
+  const j0 = Math.max(0, Math.floor((b.x - 3 - X(s.first)) / dx)), j1 = Math.min(s.v.length - 1, Math.ceil((b.x + b.w + 3 - X(s.first)) / dx));
+  for (let j = j0; j < j1; j++) {
+    const ya = it.ys[j], yb = it.ys[j + 1];
+    if (Math.min(ya, yb) < b.y + b.h + 3 && Math.max(ya, yb) > b.y - 3) return true;
+  }
+  return j0 === j1 && j0 < s.v.length && it.ys[j0] > b.y - 3 && it.ys[j0] < b.y + b.h + 3 &&
+         X(s.first + j0) > b.x - 3 && X(s.first + j0) < b.x + b.w + 3;
+}
+
+// Labels sit just above the peak of their line. If one would collide with
+// another label, lie across a highlighted line or leave the plot, it is moved
+// to the next free place and tied to its peak with a short lead.
+function layoutLabels(ym) {
+  const placed = [], dots = [], leads = [];
+  // the lead from a peak to its label, as a thin box (null when the label sits on the peak)
+  const lead = (it, b) => {
+    const ex = Math.max(b.x + 6, Math.min(b.x + b.w - 6, it.px));
+    const ey = Math.max(b.y, Math.min(b.y + b.h, it.py));
+    if (Math.hypot(ex - it.px, ey - it.py) <= 12) return null;
+    return { x: Math.min(ex, it.px) - 1, y: Math.min(ey, it.py), w: Math.abs(ex - it.px) + 2, h: Math.abs(ey - it.py) + 1, ex, ey };
+  };
+  const items = sel.map(x => {
+    const e = BY.get(x.key), s = lineOf(e);
+    const a = e.name, b = '  ·  ' + s.peakYear + '  ·  ' + words(s.max, s.sex);
+    ctx.font = '700 13.5px ' + FONT; const wa = ctx.measureText(a).width;
+    ctx.font = '500 12.5px ' + FONT; const wb = ctx.measureText(b).width;
+    const it = { s, a, b, wa, w: wa + wb + 12, h: 21, px: X(s.peakYear), py: Yp(s.max, ym), col: CSS.col[x.slot] };
+    it.ys = s.v.map(v => Yp(v, ym));
+    dots.push({ x: it.px - 5, y: it.py - 5, w: 10, h: 10, of: it });
+    return it;
+  });
+  const left = M.l + 2, right = W - 6, top = 3, bottom = H - M.b - 3;
+  for (const it of [...items].sort((p, q) => p.py - q.py)) {
+    let best = null, bestN = 99;
+    search:
+    for (const dy of [-26, -48, -70, 12, 34, -92, 56, -114, 78, -136, 100, 122]) {
+      for (const ax of [.5, 0, 1, .25, .75, 1.25, -.25]) {
+        const b = { x: it.px - it.w * ax + (ax <= 0 ? 10 : ax >= 1 ? -10 : 0), y: it.py + dy, w: it.w, h: it.h };
+        b.x = Math.max(left, Math.min(right - b.w, b.x));
+        if (b.y < top || b.y + b.h > bottom) continue;
+        if (placed.some(p => hit(p, b, 4))) continue;
+        if (dots.some(d => d.of !== it && hit(d, b, 2))) continue;
+        if (leads.some(l => hit(l, b, 2))) continue;
+        const l = lead(it, b);
+        if (l && placed.some(p => hit(p, l, 1))) continue;
+        const n = items.filter(o => crossed(b, o)).length;
+        if (n < bestN) { best = b; bestN = n; }
+        if (n === 0) break search;
+      }
+    }
+    if (!best) best = { x: Math.max(left, Math.min(right - it.w, it.px - it.w / 2)), y: top, w: it.w, h: it.h };
+    it.box = best; placed.push(best);
+    it.lead = lead(it, best); if (it.lead) leads.push(it.lead);
+  }
+  return items;
+}
+
+function compose() {
+  const ym = yMax, pw = W - M.l - M.r, ph = H - M.t - M.b;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  // axis: hairlines and plain labels
+  ctx.lineWidth = 1; ctx.strokeStyle = CSS.hair; ctx.fillStyle = CSS.muted;
+  ctx.font = '400 11.5px ' + FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+  const step = niceStep(ym / 4.2), dec = step < 10 ? 2 : step < 100 ? 1 : 0;
+  for (let t = 0; t <= ym; t += step) {
+    const y = Math.round(Yp(t, ym)) + .5;
+    ctx.beginPath(); ctx.moveTo(M.l, y); ctx.lineTo(W - M.r, y); ctx.stroke();
+    ctx.fillText(t === 0 ? '0' : (t / 100).toFixed(dec) + ' per 1,000', M.l - 9, y);
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let yr = Y0; yr <= Y1; yr += 20) {
+    const x = Math.round(X(yr)) + .5;
+    ctx.beginPath(); ctx.moveTo(x, M.t + ph); ctx.lineTo(x, M.t + ph + 4); ctx.stroke();
+    ctx.fillText(yr, x, M.t + ph + 8);
+  }
+  ctx.textAlign = 'right'; ctx.fillText(Y1, X(Y1) + 14, M.t + ph + 8);
+  ctx.beginPath(); ctx.moveTo(Math.round(X(Y1)) + .5, M.t + ph); ctx.lineTo(Math.round(X(Y1)) + .5, M.t + ph + 4); ctx.stroke();
+
+  // the grey texture
+  ctx.drawImage(off, 0, 0, W, H);
+
+  // highlighted names: room for the label, then line, dot and words
+  const items = layoutLabels(ym);
+  for (const it of items) ctx.clearRect(it.box.x - 2, it.box.y - 1, it.box.w + 4, it.box.h + 2);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (const it of items) {
+    const s = it.s;
+    ctx.strokeStyle = it.col; ctx.lineWidth = 3.2; ctx.beginPath();
+    for (let j = 0; j < s.v.length; j++) {
+      const x = X(s.first + j), y = Yp(s.v[j], ym);
+      if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+  }
+  for (const it of items) {
+    const b = it.box, cy = b.y + b.h / 2;
+    // a short lead from the peak to the label when the label had to move away
+    if (it.lead) {
+      ctx.strokeStyle = it.col; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(it.px, it.py); ctx.lineTo(it.lead.ex, it.lead.ey); ctx.stroke();
+    }
+    ctx.fillStyle = it.col; ctx.beginPath(); ctx.arc(it.px, it.py, 4.6, 0, Math.PI * 2); ctx.fill();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = '700 13.5px ' + FONT; ctx.fillStyle = it.col; ctx.fillText(it.a, b.x + 6, cy + .5);
+    ctx.font = '500 12.5px ' + FONT; ctx.fillStyle = CSS.ink; ctx.fillText(it.b, b.x + 6 + it.wa, cy + .5);
+  }
+}
+
+function resize() {
+  const r = stage.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  W = r.width; H = r.height; dpr = window.devicePixelRatio || 1;
+  for (const c of [cv, off]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  renderGrey(yMax, 1); compose();
+}
+
+// Move the axis to its new top in about 600 ms. On a machine that cannot draw
+// every grey line in one frame, a share of them is drawn while it moves and
+// all of them again when it stops.
+function retarget(instant) {
+  const to = targetMax();
+  if (tween) { cancelAnimationFrame(tween.raf); clearTimeout(tween.end); tween = null; }
+  if (instant || Math.abs(to - yMax) < 1e-6) { yMax = to; renderGrey(yMax, 1); compose(); return; }
+  const from = yMax, t0 = performance.now(), thin = greyMs > 14 ? Math.min(8, Math.ceil(greyMs / 10)) : 1;
+  const lf = Math.log(from), lt = Math.log(to);
+  const frame = () => {
+    const p = Math.min(1, (performance.now() - t0) / TWEEN), e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+    yMax = Math.exp(lf + (lt - lf) * e);     // in log steps, so a zoom from 80 to 2 does not rush at the end
+    renderGrey(yMax, p < 1 ? thin : 1); compose();
+    if (p < 1) tween.raf = requestAnimationFrame(frame); else { clearTimeout(tween.end); tween = null; }
+  };
+  // Frames stop while a slide is off screen; the timer makes sure the axis
+  // still arrives where it was going.
+  tween = { raf: requestAnimationFrame(frame),
+            end: setTimeout(() => { if (tween) { cancelAnimationFrame(tween.raf); tween = null; yMax = to; renderGrey(yMax, 1); compose(); } }, TWEEN + 250) };
+}
+
+// ---------------------------------------------------------------- words
+const elNow = document.getElementById('now'), elNote = document.getElementById('note');
+const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function sentence() {
+  if (missing) return 'No line for <b>' + esc(missing) + '</b>: fewer than five babies a year had that name, or it never reached the ' + nf(D.cutoff) + ' most common.';
+  if (!sel.length) return '<b>No name is highlighted.</b> All ' + nf(COUNT[mode]) + ' lines are the same grey, and there is nothing to read yet.';
+  const e = BY.get(sel[sel.length - 1].key), s = lineOf(e);
+  let t = '<b>' + e.name + '</b> was at its most common in ' + s.peakYear + ': ' + words(s.max, s.sex) + ' born that year were given the name. ';
+  if (s.peakYear === Y1) t += 'That is the last year in the data, so the line is still rising.';
+  else if (!s.end) t += 'By ' + Y1 + ' fewer than five ' + who(s.sex) + ' a year were given it.';
+  else {
+    const pct = s.end / s.max * 100;
+    t += 'In ' + Y1 + ', ' + (pct < 1 ? 'less than 1%' : Math.round(pct) + '%') + ' of that peak is left.';
+  }
+  // Said only when the other line is more than a trace (a few boys a year
+  // were registered as Linda or Mary; that is not worth a sentence).
+  if (e.F && e.M) {
+    const o = s === e.F ? e.M : e.F;
+    if (o.sum >= s.sum * .05) t += ' The name has a line for girls and one for boys; this is the ' + who(s.sex) + '’ line, the more common of the two.';
+  }
+  return t;
+}
+
+function renderWords() {
+  document.getElementById('task').textContent = 'Type a name. One line among ' + nf(COUNT[mode]) + '.';
+  elNow.innerHTML = sentence();
+  elNote.textContent = 'One line is one name: the share of each year’s newborn ' +
+    'girls, or boys, who were given it. ' +
+    'From Social Security card applications in the United States; names given to fewer than five babies in a year are left out.';
+  const chips = document.getElementById('chips'); chips.innerHTML = '';
+  for (const x of sel) {
+    const e = BY.get(x.key), c = document.createElement('span');
+    c.className = 'chip'; c.style.setProperty('--col', 'var(--c' + x.slot + ')');
+    c.innerHTML = '<i></i><span>' + e.name + '</span><button type="button" aria-label="Remove ' + e.name + '">×</button>';
+    c.querySelector('button').addEventListener('click', () => remove(x.key));
+    chips.appendChild(c);
+  }
+  const h = sel.length ? sel.map(x => BY.get(x.key).name).join(',') : '-';
+  if (history.replaceState) { try { history.replaceState(null, '', '#' + h); } catch (err) {} }
+}
+
+// ---------------------------------------------------------------- actions
+function add(text, quiet) {
+  const raw = text.trim(); if (!raw) return false;
+  const e = BY.get(raw.toLowerCase());
+  if (!e) { if (!quiet) { missing = raw.slice(0, 24); renderWords(); } return false; }
+  missing = null;
+  const at = sel.findIndex(x => x.key === e.key);
+  if (at >= 0) sel.push(sel.splice(at, 1)[0]);           // already there: it becomes the newest
+  else {
+    let slot;
+    if (sel.length >= MAXSEL) slot = sel.shift().slot;    // the fifth takes the oldest one's place and colour
+    else slot = [0, 1, 2, 3].find(i => !sel.some(x => x.slot === i));
+    sel.push({ key: e.key, slot });
+  }
+  if (!quiet) { renderWords(); retarget(); }
+  return true;
+}
+function remove(key) { sel = sel.filter(x => x.key !== key); missing = null; renderWords(); retarget(); }
+
+const q = document.getElementById('q'), sugg = document.getElementById('sugg');
+let list = [], act = -1;
+function suggest() {
+  const t = q.value.trim().toLowerCase(); list = []; act = -1;
+  if (t) for (const e of ENTRIES) { if (e.key.startsWith(t)) { list.push(e); if (list.length === 6) break; } }
+  sugg.innerHTML = '';
+  list.forEach((e, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<span>' + e.name + '</span><small>' + (e.F && e.M && Math.min(e.F.sum, e.M.sum) >= Math.max(e.F.sum, e.M.sum) * .05 ? 'girls and boys' : (e.F ? e.F.sum : 0) >= (e.M ? e.M.sum : 0) ? 'girls' : 'boys') + '</small>';
+    li.addEventListener('mousedown', ev => { ev.preventDefault(); choose(e.name); });
+    sugg.appendChild(li);
+  });
+  sugg.classList.toggle('on', list.length > 0);
+}
+function mark() { [...sugg.children].forEach((li, i) => li.classList.toggle('act', i === act)); }
+function choose(name) { add(name); q.value = ''; suggest(); q.focus(); }
+
+q.addEventListener('input', suggest);
+q.addEventListener('focus', suggest);
+q.addEventListener('blur', () => sugg.classList.remove('on'));
+q.addEventListener('keydown', ev => {
+  ev.stopPropagation();
+  if (ev.key === 'ArrowDown' && list.length) { ev.preventDefault(); act = (act + 1) % list.length; mark(); }
+  else if (ev.key === 'ArrowUp' && list.length) { ev.preventDefault(); act = (act - 1 + list.length) % list.length; mark(); }
+  else if (ev.key === 'Enter') { ev.preventDefault(); if (q.value.trim()) choose(act >= 0 ? list[act].name : q.value); }
+  else if (ev.key === 'Escape') { if (sugg.classList.contains('on') && q.value) { q.value = ''; suggest(); } else q.blur(); }
+});
+document.getElementById('seg').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  mode = b.dataset.m;
+  [...document.querySelectorAll('#seg button')].forEach(x => x.classList.toggle('on', x === b));
+  renderWords();
+  const to = targetMax();
+  if (Math.abs(to - yMax) < 1e-6) { renderGrey(yMax, 1); compose(); } else retarget();
+});
+document.getElementById('clear').addEventListener('click', () => { sel = []; missing = null; q.value = ''; suggest(); renderWords(); retarget(); });
+
+// ---------------------------------------------------------------- start
+const P = new URLSearchParams(location.search);
+if (P.has('dark')) document.body.classList.add('dark');
+if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches && !P.has('light')) document.body.classList.add('dark');
+readCSS();
+
+let hash = ''; try { hash = decodeURIComponent(location.hash.replace('#', '')); } catch (err) {}
+if (hash.trim() === '') add('Linda', true);
+else hash.split(',').forEach(n => add(n, true));       // '#-' and unknown names add nothing
+if (P.get('grey') === 'girls') mode = 'F';
+if (P.get('grey') === 'boys') mode = 'M';
+[...document.querySelectorAll('#seg button')].forEach(x => x.classList.toggle('on', x.dataset.m === mode));
+yMax = targetMax();
+renderWords();
+if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
+resize();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (W) compose(); });
+</script>
+</body>
+</html>
